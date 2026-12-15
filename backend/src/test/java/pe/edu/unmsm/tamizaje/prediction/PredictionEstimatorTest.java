@@ -28,6 +28,7 @@ class PredictionEstimatorTest {
     final AtomicInteger calls = new AtomicInteger();
     volatile String responseJson;
     volatile long delayMs;
+    volatile long trickleMs;
 
     final MlRequest request = new MlRequest("female", 21, 5, true, "family", false, true, 3, 8, 6.5, 2, 15);
 
@@ -41,9 +42,19 @@ class PredictionEstimatorTest {
             byte[] out = responseJson.getBytes(StandardCharsets.UTF_8);
             ex.getResponseHeaders().add("Content-Type", "application/json");
             try {
-                ex.sendResponseHeaders(200, out.length);
-                ex.getResponseBody().write(out);
-            } catch (IOException ignored) { /* client gave up */ }
+                if (trickleMs > 0) {
+                    // Chunked body sent slowly: every gap is shorter than the read timeout.
+                    ex.sendResponseHeaders(200, 0);
+                    for (int i = 0; i < out.length; i += 10) {
+                        ex.getResponseBody().write(out, i, Math.min(10, out.length - i));
+                        ex.getResponseBody().flush();
+                        Thread.sleep(trickleMs);
+                    }
+                } else {
+                    ex.sendResponseHeaders(200, out.length);
+                    ex.getResponseBody().write(out);
+                }
+            } catch (IOException | InterruptedException ignored) { /* client gave up */ }
             ex.close();
         });
         server.start();
@@ -86,6 +97,17 @@ class PredictionEstimatorTest {
         assertEquals(PredictionStatus.UNAVAILABLE, e.status());
         assertNull(e.probability());
         assertTrue((System.nanoTime() - t0) / 1_000_000 < 1400);
+    }
+
+    @Test
+    void timeoutBoundsTheWholeCallNotEachRead() {
+        // RN07: 1.5 s in total. A slow body must not stretch the call past the timeout.
+        trickleMs = 250;
+        long t0 = System.nanoTime();
+        Estimate e = estimator(true, 300).estimate(request);
+        long elapsed = (System.nanoTime() - t0) / 1_000_000;
+        assertEquals(PredictionStatus.UNAVAILABLE, e.status());
+        assertTrue(elapsed < 900, "took " + elapsed + " ms");
     }
 
     @Test
