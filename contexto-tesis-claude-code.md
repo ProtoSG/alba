@@ -438,79 +438,118 @@ El estado se tomó de los hitos (Tabla 22), así que **hay que verificarlo**.
 
 > Completa esta sección y devuelve el archivo para actualizar el informe.
 
-> Auditoría del 2026-12-15 sobre `alba-main` (no es un repositorio git). Evidencia en `archivo:línea`. Todos los datos y el modelo son sintéticos.
+> Actualizado el 2026-12-15, después de alinear el código con la tesis (rama `feat/align-thesis`, commits `7e1e1ae` a `26d6fb6`). La auditoría inicial encontró que el código era un MVP con otro diseño: el modelo usaba los ítems del PHQ-9 como predictores y predecía 3 clases, había 2 tablas y 5 endpoints. Por decisión de los tesistas se corrigió el **código**. Todos los datos y el modelo siguen siendo sintéticos.
 
-**Hallazgo general:** el código es un MVP construido sobre otro diseño, no una versión incompleta de la tesis. En particular, el modelo de ML usa los 9 ítems del PHQ-9 como predictores y predice 3 clases (bajo/moderado/alto). Esto contradice A3, RN04 y la sección 10. Antes de implementar los pendientes hay que decidir si se corrige el código o la tesis.
+**Cómo se verificó:**
+- Pruebas automáticas: backend 49 (JUnit 5 con Testcontainers y PostgreSQL 16), ml-service 37, entrenamiento ML 5, app 73.
+- Recorrido de punta a punta contra el stack real de Docker: registro, consentimiento, perfil, evaluaciones, revocación, ML caído.
+- Un verificador independiente revisó el backend. Encontró un bloqueante: el guard de consentimiento se podía saltar con una ruta codificada (`/api/%61ssessments`). Quedó corregido y cubierto con una prueba de regresión.
+- Las pantallas de la app se compilaron y renderizaron, pero **no se recorrieron en un dispositivo**.
 
 **Estado real por caso de uso**
 
 | CU | Estado real | Notas |
 |---|---|---|
-| CU01 | Parcial | Login y registro en una sola pantalla (`app/src/screens/AuthScreen.tsx`). El consentimiento es un switch dentro del registro, y en la BD es solo `users.consent_at` (`backend/.../V1__init.sql:79`). No tiene versión, revocación, pantalla P02 ni "No acepto". No existen P03 Perfil ni P12 Ajustes. El registro pide `fullName`. El JWT vence a las 24 h |
-| CU02 | Parcial | El PHQ-9 cumple: una pregunta por pantalla, 4 opciones, progreso, atrás y no deja avanzar con un ítem vacío (`FormScreen.tsx:339-411`). No hay perfil persistente: en cada evaluación se piden 7 variables en el paso 10, y no son las 12 de la tesis |
-| CU03 | No cumple el diseño de la tesis | La integración funciona, con fallback (`MlClient.java`). Pero envía `phq1..phq9` al ML, usa 3 clases en vez de binario ≥ 10, tiene un timeout de 2 s, no tiene interruptor por RNF06, y la versión del modelo se guarda solo como texto en `assessments.ml_model` |
-| CU04 | Parcial | El resultado muestra puntaje, nivel y la estimación en un recuadro aparte (`ResultScreen.tsx:80-132`). Los recursos son una tarjeta dentro del resultado, no una pantalla previa. Riesgo alto = ítem 9 > 0 o puntaje ≥ 20 (la tesis dice ≥ 15). No aparece SAMU 106; se indica **116 (Bomberos)** (`ResultScreen.tsx:60`). Los teléfonos solo se muestran con el ítem 9 positivo. No hay P08 Bienestar |
-| CU05 | Parcial | Historial con fecha, puntaje y nivel (`HistoryScreen.tsx:272-278`). El gráfico tiene franjas de color, no líneas en 10/15/20. Falta el mensaje para cuando hay una sola evaluación. No hay PDF ni recordatorios |
-| CU06 | Parcial | Hay una lista de contenido estático servida por el backend (`PsychoeducationController.java`). Se filtra por el riesgo del modelo y no por el nivel del PHQ-9. No hay pantalla de detalle (P11), mención a TCC ni aviso de que no reemplaza la atención profesional |
+| CU01 | Implementado | P01 Acceso: solo correo y contraseña, sin nombre; error de login genérico. P02 Consentimiento: versión 1.0, casilla obligatoria, "No acepto" cierra el flujo. P03 Perfil: 12 variables en 2 pantallas, sin nombre ni DNI. P12 Ajustes: revocación. JWT de 60 min; la app cierra la sesión ante un 401 |
+| CU02 | Implementado | P04 Inicio y P05 PHQ-9: 9 pasos, una pregunta por pantalla, progreso, atrás, no se envía incompleto. El servidor valida 9 enteros de 0 a 3 y rechaza `3.9` o `"2"` |
+| CU03 | Implementado (modelo sintético) | Regresión logística binaria PHQ-9 ≥ 10 con 12 variables no clínicas, elegible por RNF06 sobre datos sintéticos. El backend envía solo las 12 variables con un plazo total de 1.5 s. Guarda `prediccion` con la versión en `modelo_version`, con los estados `AVAILABLE`, `UNAVAILABLE` o `DISABLED` (interruptor `ML_ENABLED` o modelo no elegible) |
+| CU04 | Implementado | P06 Resultado: puntaje, nivel, leyenda "Resultado de tamizaje, no diagnóstico" y la estimación en un recuadro aparte. P07 Recursos aparece primero ante riesgo alto (≥ 15 o ítem 9 > 0), con Línea 113 opción 5 y SAMU 106. P08 Bienestar: el estudiante lo inicia y decide si comparte su resultado. La solicitud solo se guarda (`PENDIENTE`): no se envía a nadie |
+| CU05 | Implementado | P09 Seguimiento: historial de la más reciente a la más antigua, gráfico con líneas en 10, 15 y 20, y mensaje cuando hay una sola evaluación. Exportación a PDF con la leyenda. Recordatorios cada 14 días, configurables, con notificaciones locales de Expo (no funcionan en web) |
+| CU06 | Implementado | P10 Biblioteca y P11 Detalle: 7 piezas basadas en TCC para los niveles bajo, moderado y alto, cada una con "Este contenido no reemplaza la atención de un profesional de salud mental." |
 
-**Diferencias entre la tesis y el código** (valor en la tesis → valor en el código; recomendación)
+**Diferencias que quedan entre la tesis y el código** (valor en la tesis → valor en el código; qué conviene corregir)
 
-- **Predictores del ML (A3, sección 10):** 12 variables no clínicas → `phq1..phq9` más 7 variables (`ml-service/app/main.py:29-45`, `MlClient.java:31-37`). Corregir el **código**; si no, el modelo tiene fuga total.
-- **Etiqueta (RN04):** binaria, PHQ-9 ≥ 10 → 3 clases a partir de una severidad latente (`ml/train_benchmark.py:55`). Corregir el **código**.
-- **Variables predictoras:** las 12 de la Tabla 10 → edad, sexo F/M, ciclo, horas de sueño, horas de estudio, trabaja y vive con la familia. Faltan área, ingresos, NSE, PSS-4, calidad del sueño y MSPSS. Corregir el **código** (perfil, ML y app).
-- **Riesgo alto (RN03):** puntaje ≥ 15 o ítem 9 > 0 → puntaje ≥ 20 o ítem 9 > 0 (`Phq9Scoring.java:27`). Corregir el **código**.
-- **Recursos de ayuda (RN06):** Línea 113 opción 5 y SAMU 106, primero → Línea 113 y "116" (Bomberos), dentro del resultado. Corregir el **código** con urgencia: el número de emergencia es incorrecto.
-- **Timeout del ML (RN07):** 1.5 s → 2 s (`application.yml:22`). Corregir el **código**.
-- **Sesión (RN08, A5):** 60 min → 1440 min (`application.yml:19`). Corregir el **código**.
-- **Validación, selección y búsqueda del modelo:** validación anidada 5×3/3, umbral con sensibilidad ≥ 0.75, Tabla 11, baselines, Brier, IC por bootstrap y Nadeau-Bengio → hold-out del 20 % + CV de 5 particiones, hiperparámetros fijos, selección por F1 macro. Corregir el **código** cuando haya datos; con datos sintéticos sirve solo para probar el flujo.
-- **Artefactos:** `modelo.joblib` + `metadata.json` (versión, fecha, umbral, n, hash) → `model.joblib` + `model_meta.json`, sin versión, fecha, umbral ni hash. Además, el modelo se copia dentro de la imagen, no se monta en un volumen de solo lectura. Corregir el **código**.
-- **Operaciones del ML:** `/predict`, `/health`, `/model-info` y `/metrics` → solo `/predict` y `/health`. Corregir el **código**.
-- **Base de datos:** 10 tablas en español con UUID → 2 tablas (`users`, `assessments`) con BIGSERIAL. Corregir el **código** (o la tesis, si se prefiere nombrar en inglés: decisión de forma, no de fondo).
-- **API:** 16 operaciones → 5. Corregir el **código** a medida que se implementen los CU.
-- **Módulos del backend:** 9 → 5 paquetes (`auth`, `assessment`, `ml`, `psychoeducation`, `config`). Corregir el **código** de forma gradual.
-- **Docker Compose (Tabla 21):** servicios `db`, `ml`, `proxy`, `prometheus` y `grafana`, con los perfiles `piloto` y `observabilidad` → `postgres`, `ml-service` y `backend`, sin perfiles, sin `restart`, sin red interna, con 8000 y 8080 publicados en todas las interfaces. Además, el backend espera a que el ML esté sano para arrancar (`depends_on`), lo que contradice A2. Corregir el **código**.
-- **Pruebas:** app 17 + E2E 2 y JUnit 17 → app 0, E2E 0 y JUnit 6 (solo del puntaje). Corregir la **tesis** con los números reales, o escribir las pruebas.
-- **Numeración del README:** el README usa "RF07" para el gráfico, "RF09" para el PDF y "RNF07" para Prometheus. En la tesis son RF10, RF12 y RNF10. Corregir el **README**.
-- **Nombre completo:** la tesis minimiza datos (sin nombre ni DNI en el perfil) → el registro pide y guarda `full_name`. Decidir: quitarlo del código o justificarlo en la tesis.
+- **Ruta del microservicio (Tabla 21):** `./ml` → `./ml-service`. En el repo, `ml/` es el entrenamiento y `ml-service/` es el servicio. Corregir la **tesis**.
+- **Nombres de columnas:** las 10 tablas tienen los nombres en español de la sección 8, pero las columnas están en inglés (`sex`, `total_score`...). Corregir la **tesis** (o aclarar que solo se fijan las tablas).
+- **Número de pruebas (sección 12):** app 17 → 73; JUnit 17 → 49. E2E: la tesis dice 2 escenarios ejecutados; hay 2 flujos de Maestro escritos, pero **no ejecutados**. Corregir la **tesis** con los números reales y ejecutar el E2E en un dispositivo.
+- **Columnas en claro:** la tesis pide cifrar "respuestas, perfil y lo que corresponda". Están cifrados las respuestas, las 12 variables del perfil y los datos de contacto. El puntaje, la severidad, las banderas de riesgo y la probabilidad quedan en claro para el historial y el gráfico, aunque permiten inferir parte de las respuestas (por ejemplo, el ítem 9 positivo). Decidirlo en la **tesis**.
+- **Consentimiento:** además de la evaluación, también se exige para guardar el perfil y para el contacto con Bienestar, porque los tres tratan datos personales. Agregarlo a la **tesis** si se mantiene.
+- **Interpretabilidad:** ganó la regresión logística, así que se reportan los coeficientes estandarizados y la importancia por permutación. SHAP no se implementó (la tesis lo pide para los árboles). Mantener o quitar en la **tesis**.
+- **IC 95 %:** el bootstrap remuestrea las 15 métricas por partición. Precisarlo en la **tesis**.
+- **Registro con correo repetido:** responde 409 `CORREO_REGISTRADO`, lo que permite saber si un correo ya está registrado. La tesis solo pide que el login no revele qué dato falló. Decidir.
+- **`docker compose up --wait`** espera a que el ML esté sano aunque el backend ya no dependa de él. Esto no contradice A2 (el backend funciona con el ML caído: probado, `UNAVAILABLE` en 1.5 s), pero sí afecta al arranque con un solo comando.
 
-**Ítems del checklist que no se cumplen**
+**Ítems del checklist que no se cumplen o no se pudieron comprobar**
 
-- El JWT vence a los 60 min: **no** (1440 min).
-- Sin consentimiento vigente se devuelve `CONSENTIMIENTO_REQUERIDO`: **no existe**.
-- "No acepto" cierra el flujo: **no existe**.
-- El riesgo alto se calcula con RN03: **no** (≥ 20 en vez de ≥ 15).
-- La evaluación y las respuestas se guardan en una sola transacción: **no** (no hay `@Transactional`; las respuestas se guardan como texto `"0,1,2,..."` en una columna).
-- La respuesta trae todo en un solo payload: **parcial** (falta la leyenda de tamizaje y la lista estructurada de recursos).
-- El timeout del ML es de 1.5 s: **no** (2 s; el estado es `mlAvailable=false`).
-- El ML recibe solo las 12 variables y no es accesible desde fuera: **no** (recibe los ítems del PHQ-9 y el puerto 8000 está publicado).
-- Están `/model-info` y `/metrics`: **no**.
-- La predicción guarda la versión del modelo: **parcial** (solo el nombre, sin tabla `modelo_version`).
-- Hay un mecanismo para desactivar la estimación: **no**.
-- UUID e identificadores: **no** (BIGSERIAL). Flyway: **sí**.
-- Están las 10 tablas: **no** (hay 2).
-- Despliegue según la Tabla 21: **no** (solo cumplen `postgres:16-alpine`, los healthchecks y el volumen `pgdata`).
-- El modelo está en un volumen de solo lectura: **no**.
-- Prometheus recolecta cada 15 s: **no existe**.
-- Los secretos van en un `.env` no versionado: **parcial** (`.gitignore` lo excluye, pero el compose y `application.yml` traen valores por defecto débiles).
-- El perfil va en 2 pantallas: **no** (no hay perfil).
-- Pantalla de recursos primero ante riesgo alto: **no** (es una tarjeta dentro del resultado y falta SAMU 106).
-- El gráfico tiene líneas en 10, 15 y 20 y un mensaje con una sola evaluación: **parcial / no**.
-- Barra inferior con Inicio, Seguimiento, Contenido y Ajustes: **no** (es un stack simple).
-- El contenido aclara que no reemplaza la atención profesional: **no**.
-- Leyenda "tamizaje, no diagnóstico": **parcial**. El texto es "Este resultado es orientativo y no constituye un diagnóstico." Además, frases como "Tu puntaje sugiere síntomas severos" rozan RNF07.
+- Proxy Caddy con HTTPS (perfil `piloto`): la configuración es válida (`caddy validate`) y bloquea `/actuator/*`, pero no se levantó porque necesita un dominio real.
+- Panel de Grafana: Prometheus recolecta cada 15 s y los dos destinos están `up`; el panel no se revisó visualmente.
+- Accesibilidad AA: ver abajo.
+- E2E: ver arriba.
 
-Sí se cumplen: BCrypt, error de login genérico (aunque el registro devuelve 409 y eso permite saber qué correos existen), rutas públicas solo `/api/auth/**` y `/actuator/health`, filtrado por usuario, RN01 y RN02, logs sin datos personales, fallback cuando el ML falla, y PHQ-9 con una pregunta por pantalla, progreso y atrás.
+El resto del checklist de la sección 14 se cumple y está verificado con pruebas o contra el stack real:
+- JWT de 60 min, error de login genérico, BCrypt, rutas protegidas, filtrado por usuario, `CONSENTIMIENTO_REQUERIDO`, "No acepto".
+- RN01 a RN03 en el backend, una sola transacción, payload único, logs sin datos personales.
+- Plazo de 1.5 s con "no disponible", ML con solo 12 variables validadas y sin puerto público, `/predict`, `/health`, `/model-info` y `/metrics`, versión del modelo, interruptor.
+- UUID y Flyway, las 10 tablas.
+- Servicios, perfiles, healthchecks, reinicio automático, modelo en volumen de solo lectura, secretos en `.env`.
+- Perfil en 2 pantallas, PHQ-9, leyenda y recuadro aparte, recursos primero, gráfico 10/15/20, barra con 4 pestañas, aviso en el contenido.
 
 **Datos para el informe**
-- Pruebas: app **0**, JUnit **6** (5 `@Test` + 1 `@ParameterizedTest` de 10 casos, todos en `Phq9ScoringTest`), E2E **0**. Además, el ml-service tiene 4 pruebas pytest.
-- Operaciones de la API: **5**. Son `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/assessments`, `GET /api/assessments` y `GET /api/psychoeducation?risk=`. Además está `/actuator/health`, que es público.
-- Numeración de las reglas de negocio en el código o la ERS: **no se usa** RN en el código. El README usa RF/RNF con otra numeración (ver arriba).
-- Accesibilidad AA verificada: **parcial**.
-  - Contraste de texto: los pares calculados van de 4.66:1 a 13.39:1. La única excepción es `inkFaint` sobre `primaryTint` (4.49:1), que no se usa en la práctica.
-  - Contraste no textual: no cumple 3:1 en el borde de las tarjetas (1.37:1) ni en algunos puntos del gráfico.
-  - Escalado de texto: no está bloqueado y las alturas son `minHeight`. El texto del gráfico SVG queda fijo en 11 px.
-  - Objetivos táctiles: todos miden 44 o más.
+- Pruebas: app **73** (jest, 8 suites), JUnit **49** (7 clases + 1 de regresión), ml-service **37**, entrenamiento **5**. E2E: **2 flujos escritos, 0 ejecutados**.
+- Operaciones de la API: **16**.
+  - `POST /api/auth/register`, `POST /api/auth/login`
+  - `GET /api/consent/document`, `GET /api/consent`, `POST /api/consent`, `DELETE /api/consent`
+  - `GET /api/profile`, `PUT /api/profile`
+  - `POST /api/assessments`, `GET /api/assessments`, `GET /api/assessments/{id}`
+  - `GET /api/content`, `GET /api/content/{id}`
+  - `POST /api/wellbeing-contacts`
+  - `GET /api/reminders`, `PUT /api/reminders`
+  - Además, `/actuator/health` y `/actuator/prometheus` son internos.
+- Métricas del modelo (Tabla 12): validación anidada 5×3 / 3, datos **sintéticos**, n = 2000, prevalencia 0.30.
+  - Regresión logística: sensibilidad 0.746 ± 0.035, AUC 0.815 ± 0.023, especificidad 0.727, Brier 0.166.
+  - Random Forest: sensibilidad 0.751, AUC 0.807.
+  - XGBoost: sensibilidad 0.757, AUC 0.810.
+  - Ganador: regresión logística, por la regla 3 (los tres quedan a menos de 0.02 de AUC; Nadeau-Bengio p = 0.21-0.38). Umbral 0.494, elegible.
+  - El detalle está en `ml/results/metrics.json`. **No son resultados del capítulo 6**: hacen falta los datos reales.
+- p95 de la predicción (RNF03): **4.6 ms** en el microservicio (200 solicitudes, `ml-service/scripts/measure_latency.py`). Visto desde el backend, el tiempo queda en la métrica `alba.ml.prediction.latency`.
+- Numeración de las reglas de negocio: el código usa RN03, RN05, RN06 y RN07 en sus comentarios, con la misma numeración de la tesis. El README ya no usa la numeración antigua.
+- Accesibilidad AA: **parcial**.
+  - Contraste de texto ≥ 4.5:1 en los pares de `tokens.ts`. Los bordes de los controles pasaron a ≥ 3:1.
+  - Objetivos táctiles ≥ 44.
+  - El escalado de texto nunca se desactiva, y las etiquetas del gráfico escalan.
+  - Falta comprobar el 200 % en un dispositivo real.
 
-**Pendientes implementados en esta sesión**
+**Figura 10: secuencia del POST de evaluación** (según el código)
 
-- Ninguno todavía. La sección 13.1 depende de la decisión sobre el diseño de ML, perfil y BD (ver "Hallazgo general").
+```mermaid
+sequenceDiagram
+  participant App
+  participant API as Backend
+  participant DB as PostgreSQL
+  participant ML as Microservicio ML
+  App->>API: POST /api/assessments {answers[9]} + JWT
+  API->>API: valida JWT (401 SESION_EXPIRADA)
+  API->>DB: consentimiento vigente de la versión actual?
+  alt sin consentimiento
+    API-->>App: 403 CONSENTIMIENTO_REQUERIDO
+  end
+  API->>API: valida 9 respuestas 0-3; RN01-RN03 (puntaje, severidad, riesgo alto)
+  API->>DB: INSERT evaluacion + 9 respuesta_item (una transacción, respuestas cifradas)
+  API->>DB: lee perfil_estudiante
+  alt perfil completo y ML habilitado
+    API->>ML: POST /predict (12 variables, plazo total 1.5 s)
+    ML-->>API: probability, positive, threshold, eligible, model_version
+  end
+  API->>DB: INSERT prediccion (AVAILABLE / UNAVAILABLE / DISABLED) + modelo_version
+  API-->>App: 201 resultado + leyenda de tamizaje + recursos de ayuda si hay riesgo alto
+  App->>App: riesgo alto: P07 Recursos primero; si no, P06 Resultado
+```
+
+**Pendientes implementados en esta sesión** (13.1)
+
+1. Consentimiento versionado y revocable desde Ajustes, con `CONSENTIMIENTO_REQUERIDO`. Si cambia la versión, se pide aceptar de nuevo (`CONSENT_VERSION`).
+2. Contacto voluntario con Bienestar (P08, tabla `contacto_bienestar`, datos cifrados). Falta que Bienestar valide sus datos de contacto antes del piloto.
+3. Recordatorios cada 14 días, configurables y desactivables (tabla `recordatorio` y `expo-notifications`).
+4. Informe de progreso en PDF con historial, gráfico y leyenda (`expo-print`).
+5. Cifrado en reposo AES-256-GCM con la clave en `DATA_ENCRYPTION_KEY`. El backend no arranca sin ella.
+6. Accesibilidad: revisión parcial; ver arriba.
+7. Prueba anti-fuga en tres capas: el entrenamiento, el microservicio (rechaza campos extra con 422) y el backend (envía exactamente las 12 claves).
+8. Medición del RNF03: p95 de 4.6 ms.
+
+Además se corrigieron:
+- RN03: riesgo alto desde 15 (antes era desde 20).
+- RN06: el número de emergencia era el 116 (Bomberos); ahora es SAMU 106.
+- RN07: 1.5 s en total (antes 2 s, y después 1.5 s por conexión y por lectura).
+- RN08: sesión de 60 min (antes 24 h).
+
+**Sigue pendiente, fuera del código:** aprobación ética y recolección de datos reales (13.2), reentrenamiento con esos datos, piloto con HTTPS y SUS con al menos 10 estudiantes (13.3), capturas de las Figuras 7 a 9, ejecución del E2E en un dispositivo, y agregar las variables nuevas a `.env.example`.

@@ -65,7 +65,7 @@ Files: `<MODEL_DIR>/modelo.joblib` and `<MODEL_DIR>/metadata.json`, `MODEL_DIR` 
 | 9 | `POST /api/assessments` | `{answers:[9 ints 0-3]}` → 201 Assessment; 403 `CONSENTIMIENTO_REQUERIDO` without current consent; 400 `RESPUESTAS_INCOMPLETAS` |
 | 10 | `GET /api/assessments` | Assessment[] newest first |
 | 11 | `GET /api/assessments/{id}` | Assessment (404 if not the caller's) |
-| 12 | `GET /api/content?risk=low\|moderate\|high` | `[{id, title, summary, technique, riskLevels, disclaimer}]` |
+| 12 | `GET /api/content?risk=low\|moderate\|high` (risk optional; omitted = all) | `[{id, title, summary, technique, riskLevels, disclaimer}]` |
 | 13 | `GET /api/content/{id}` | `{id, title, summary, body, technique, riskLevels, disclaimer}` |
 | 14 | `POST /api/wellbeing-contacts` | `{channel: EMAIL\|PHONE, contactValue, message?, shareLatestResult: bool, assessmentId?}` → 201 `{id, createdAt, status:"PENDIENTE"}` |
 | 15 | `GET /api/reminders` | `{enabled, intervalDays, nextDueAt}` (default enabled, 14) |
@@ -79,12 +79,12 @@ Any request with a missing, invalid or expired token → 401 `SESION_EXPIRADA`.
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 | S1 | inline (small, on the current code) | pending | |
-| T2 | S4, S5 | delegated writer, unit ML (`ml/`, `ml-service/`) — parallel reason (a) | pending | |
-| T3 | S2, S3, S6, S7, S8, S9, S14 | delegated writer, unit backend (`backend/`) — parallel reason (a) | pending | |
-| T4 | S2, S3, S8-S12, S14 | delegated writer, unit app (`app/`) — parallel reason (a) | pending | |
-| T5 | S13 | delegated writer, unit deploy (compose, `deploy/`, `run.sh`) — parallel reason (a) | pending | |
-| T6 | S1-S14 | inline: seam check (full stack up, end-to-end), README, section 15 update | pending | |
+| T1 | S1 | inline (small, on the current code) | done (RED/GREEN `Phq9ScoringTest.highRiskFromScore15OrItem9`; 15 tests pass; typecheck OK; assess medium/under_budget) | `7e1e1ae` |
+| T2 | S4, S5 | delegated writer, unit ML (`ml/`, `ml-service/`) — parallel reason (a) | done (ml 5 + ml-service 37 tests; LR eligible, AUC 0.815, sens 0.746; p95 4.6 ms) | `45e48fa` |
+| T3 | S2, S3, S6, S7, S8, S9, S14 | delegated writer, unit backend (`backend/`) — parallel reason (a) | done; verifier blocker B1 (encoded-path consent bypass) fixed + regression test; RN07 total deadline fixed; 49 tests | `3805b5e`, `855dbe9`, `26d6fb6` |
+| T4 | S2, S3, S8-S12, S14 | delegated writer, unit app (`app/`) — parallel reason (a) | done (73 jest tests, typecheck, web export; screens not exercised on a device; Maestro flows not executed) | `db32e77` |
+| T5 | S13 | delegated writer, unit deploy (compose, `deploy/`, `run.sh`) — parallel reason (a) | done (config/caddy/promtool valid; stack healthy; Grafana metric names fixed) | `8ab11c3`, `bc007ca` |
+| T6 | S1-S14 | inline: seam check (full stack up, end-to-end), README, section 15 update | done (live e2e: consent guard, item 9 → 113/106, score 15 high risk, ML down → UNAVAILABLE in 1.5 s, ciphertext in DB, Prometheus targets up) | see Log |
 
 Route evidence: T2-T5 are independent units with disjoint edit surfaces bound only by contracts C1/C2, each several hundred lines, launched together. T3 touches auth, consent guard and encryption (high-risk item 2) → independent verifier after it.
 
@@ -94,3 +94,9 @@ Route evidence: T2-T5 are independent units with disjoint edit surfaces bound on
 - **L2 (2026-12-15, user decision):** "Alinear código a tesis (Recommended)" — phases: critical fixes, then profile + versioned consent + binary ML without PHQ items with anti-leak test, then the rest of 13.1; git init for work-unit commits.
 - **L3:** Audit done by 3 read-only explorers; findings written to section 15 of the thesis doc. Repo had no git: initialised, baseline commit `c06025c`, branch `feat/align-thesis`.
 - **L4:** Constraint: a permission deny rule blocks reading/writing `.env` and `.env.example`; new env vars (e.g. `DATA_ENCRYPTION_KEY`) get dev-only defaults in compose and must be added to `.env.example` by the user.
+- **L5:** T2-T5 ran as 4 parallel writers. Seam fixes inline: Grafana panels used metric names the ML service does not export (`bc007ca`); backend p95 histogram enabled.
+- **L6:** Independent verifier on T3 (high-risk item 2). Blocker B1: `ConsentInterceptor` matched the raw request URI, so `POST /api/%61ssessments` skipped RN05. Fixed by binding the guard to `@RequiresConsent` handlers; probes added as `ConsentGuardRegressionTest` (RED then GREEN). Also N2 (Jackson coerced 3.9/"2" into answers) fixed. Non-blocking notes kept as decisions in section 15 (plaintext score columns, 409 on duplicate email).
+- **L7:** Verifier note N4 showed the 1.5 s timeout applied per connect/read (worst case ~3 s): RED test with a trickled body, fixed with a single deadline (`26d6fb6`).
+- **L8:** Live e2e against the rebuilt stack passed; headless Chromium renders the login screen without console errors. README rewritten; section 15 of the thesis doc rewritten with the final state, the Figure 10 sequence diagram and remaining thesis-side corrections.
+- **L9 (open):** user must add `DATA_ENCRYPTION_KEY`, `BACKEND_BIND`, `ML_TIMEOUT_MS`, `ML_ENABLED`, `JWT_EXPIRATION_MINUTES`, `CONSENT_VERSION`, `DOMAIN`, `GRAFANA_ADMIN_PASSWORD` to `.env.example` (deny rule). Not done: Maestro E2E on a device, proxy with a real domain, 200 % text scaling on a device, data collection/pilot (13.2, 13.3). RDD: commits after `c06025c` assessed only for T1 (medium, under_budget).
+
