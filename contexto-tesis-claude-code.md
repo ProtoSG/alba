@@ -444,7 +444,7 @@ El estado se tomó de los hitos (Tabla 22), así que **hay que verificarlo**.
 - Pruebas automáticas: backend 49 (JUnit 5 con Testcontainers y PostgreSQL 16), ml-service 37, entrenamiento ML 5, app 73.
 - Recorrido de punta a punta contra el stack real de Docker: registro, consentimiento, perfil, evaluaciones, revocación, ML caído.
 - Un verificador independiente revisó el backend. Encontró un bloqueante: el guard de consentimiento se podía saltar con una ruta codificada (`/api/%61ssessments`). Quedó corregido y cubierto con una prueba de regresión.
-- Las pantallas de la app se compilaron y renderizaron, pero **no se recorrieron en un dispositivo**.
+- E2E de la app en el navegador (Playwright + Chromium sobre la versión web, `npm run e2e:web`): 5 escenarios, 46 comprobaciones, todas aprobadas. Los escenarios son: estudiante nuevo con dos evaluaciones, ítem 9 positivo con puntaje bajo, "No acepto", error de login y sesión expirada. Lo nativo (notificaciones, llamadas `tel:`, compartir el PDF, háptica) **no se probó en un dispositivo**.
 
 **Estado real por caso de uso**
 
@@ -461,7 +461,7 @@ El estado se tomó de los hitos (Tabla 22), así que **hay que verificarlo**.
 
 - **Ruta del microservicio (Tabla 21):** `./ml` → `./ml-service`. En el repo, `ml/` es el entrenamiento y `ml-service/` es el servicio. Corregir la **tesis**.
 - **Nombres de columnas:** las 10 tablas tienen los nombres en español de la sección 8, pero las columnas están en inglés (`sex`, `total_score`...). Corregir la **tesis** (o aclarar que solo se fijan las tablas).
-- **Número de pruebas (sección 12):** app 17 → 73; JUnit 17 → 49. E2E: la tesis dice 2 escenarios ejecutados; hay 2 flujos de Maestro escritos, pero **no ejecutados**. Corregir la **tesis** con los números reales y ejecutar el E2E en un dispositivo.
+- **Número de pruebas (sección 12):** app 17 → 73; JUnit 17 → 49. E2E: la tesis dice 2 escenarios. Hay un E2E web con 5 escenarios y 46 comprobaciones, ejecutado y aprobado, y 2 flujos de Maestro para dispositivo, escritos pero no ejecutados. Corregir la **tesis** con los números reales.
 - **Columnas en claro:** la tesis pide cifrar "respuestas, perfil y lo que corresponda". Están cifrados las respuestas, las 12 variables del perfil y los datos de contacto. El puntaje, la severidad, las banderas de riesgo y la probabilidad quedan en claro para el historial y el gráfico, aunque permiten inferir parte de las respuestas (por ejemplo, el ítem 9 positivo). Decidirlo en la **tesis**.
 - **Consentimiento:** además de la evaluación, también se exige para guardar el perfil y para el contacto con Bienestar, porque los tres tratan datos personales. Agregarlo a la **tesis** si se mantiene.
 - **Interpretabilidad:** ganó la regresión logística, así que se reportan los coeficientes estandarizados y la importancia por permutación. SHAP no se implementó (la tesis lo pide para los árboles). Mantener o quitar en la **tesis**.
@@ -474,7 +474,8 @@ El estado se tomó de los hitos (Tabla 22), así que **hay que verificarlo**.
 - Proxy Caddy con HTTPS (perfil `piloto`): la configuración es válida (`caddy validate`) y bloquea `/actuator/*`, pero no se levantó porque necesita un dominio real.
 - Panel de Grafana: Prometheus recolecta cada 15 s y los dos destinos están `up`; el panel no se revisó visualmente.
 - Accesibilidad AA: ver abajo.
-- E2E: ver arriba.
+- E2E en dispositivo (Maestro): no ejecutado, porque no hay un emulador Android instalado.
+- En web, las pestañas inferiores no exponen un rol accesible: lo renderiza la librería de navegación. En nativo sí lo tienen.
 
 El resto del checklist de la sección 14 se cumple y está verificado con pruebas o contra el stack real:
 - JWT de 60 min, error de login genérico, BCrypt, rutas protegidas, filtrado por usuario, `CONSENTIMIENTO_REQUERIDO`, "No acepto".
@@ -485,7 +486,7 @@ El resto del checklist de la sección 14 se cumple y está verificado con prueba
 - Perfil en 2 pantallas, PHQ-9, leyenda y recuadro aparte, recursos primero, gráfico 10/15/20, barra con 4 pestañas, aviso en el contenido.
 
 **Datos para el informe**
-- Pruebas: app **73** (jest, 8 suites), JUnit **49** (7 clases + 1 de regresión), ml-service **37**, entrenamiento **5**. E2E: **2 flujos escritos, 0 ejecutados**.
+- Pruebas: app **73** (jest, 8 suites), JUnit **49** (7 clases + 1 de regresión), ml-service **37**, entrenamiento **5**. E2E web: **5 escenarios, 46 comprobaciones aprobadas**. E2E en dispositivo: 2 flujos de Maestro escritos, 0 ejecutados.
 - Operaciones de la API: **16**.
   - `POST /api/auth/register`, `POST /api/auth/login`
   - `GET /api/consent/document`, `GET /api/consent`, `POST /api/consent`, `DELETE /api/consent`
@@ -506,6 +507,7 @@ El resto del checklist de la sección 14 se cumple y está verificado con prueba
 - Accesibilidad AA: **parcial**.
   - Contraste de texto ≥ 4.5:1 en los pares de `tokens.ts`. Los bordes de los controles pasaron a ≥ 3:1.
   - Objetivos táctiles ≥ 44.
+  - Las opciones y casillas exponen su estado (`aria-checked`) también en web. El E2E encontró que faltaba y quedó corregido.
   - El escalado de texto nunca se desactiva, y las etiquetas del gráfico escalan.
   - Falta comprobar el 200 % en un dispositivo real.
 
@@ -552,4 +554,4 @@ Además se corrigieron:
 - RN07: 1.5 s en total (antes 2 s, y después 1.5 s por conexión y por lectura).
 - RN08: sesión de 60 min (antes 24 h).
 
-**Sigue pendiente, fuera del código:** aprobación ética y recolección de datos reales (13.2), reentrenamiento con esos datos, piloto con HTTPS y SUS con al menos 10 estudiantes (13.3), capturas de las Figuras 7 a 9, ejecución del E2E en un dispositivo, y agregar las variables nuevas a `.env.example`.
+**Sigue pendiente, fuera del código:** aprobación ética y recolección de datos reales (13.2), reentrenamiento con esos datos, piloto con HTTPS y SUS con al menos 10 estudiantes (13.3), capturas finales de las Figuras 7 a 9 (el E2E web ya genera capturas de esas pantallas), ejecución del E2E en un dispositivo, y agregar las variables nuevas a `.env.example`.

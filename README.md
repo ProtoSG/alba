@@ -181,7 +181,8 @@ LAN IP of the host.
 | ML service | pytest | 37 |
 | ML training | pytest | 5 |
 | App | jest (jest-expo) | 73 |
-| App E2E | Maestro (`app/.maestro/`, 2 flows) | written, not yet executed |
+| App E2E (web) | Playwright + Chromium (`npm run e2e:web`, 5 scenarios) | 46 checks |
+| App E2E (device) | Maestro (`app/.maestro/`, 2 flows) | written, not yet executed |
 
 ## App
 
