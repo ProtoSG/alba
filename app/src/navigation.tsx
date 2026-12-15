@@ -2,7 +2,7 @@ import React from 'react';
 import { NavigationContainer, DefaultTheme, type NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Text as RNText } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { Assessment, RiskBand } from './api';
 import { useAuth } from './auth';
 import { GateProvider, useGate } from './gate';
@@ -55,11 +55,12 @@ const makeScreenOptions = (reduced: boolean) => ({
   contentStyle: { backgroundColor: colors.canvas },
 });
 
-const TAB_LABELS: Record<keyof TabParamList, { title: string; icon: string }> = {
-  Home: { title: 'Inicio', icon: '◐' },
-  History: { title: 'Seguimiento', icon: '◔' },
-  Library: { title: 'Contenido', icon: '❏' },
-  Settings: { title: 'Ajustes', icon: '⚙' },
+// Vector icons render the same on every platform; Unicode glyphs depended on the system font.
+const TAB_LABELS: Record<keyof TabParamList, { title: string; icon: keyof typeof Ionicons.glyphMap }> = {
+  Home: { title: 'Inicio', icon: 'home-outline' },
+  History: { title: 'Seguimiento', icon: 'stats-chart-outline' },
+  Library: { title: 'Contenido', icon: 'library-outline' },
+  Settings: { title: 'Ajustes', icon: 'settings-outline' },
 };
 
 function Tabs() {
@@ -73,11 +74,7 @@ function Tabs() {
         tabBarLabelStyle: { fontFamily: fonts.bold, fontSize: 12 },
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line, minHeight: 56 },
         tabBarAccessibilityLabel: TAB_LABELS[route.name].title,
-        tabBarIcon: ({ color }) => (
-          <RNText accessible={false} style={{ color, fontSize: 18 }}>
-            {TAB_LABELS[route.name].icon}
-          </RNText>
-        ),
+        tabBarIcon: ({ color, size }) => <Ionicons name={TAB_LABELS[route.name].icon} size={size} color={color} accessible={false} />,
       })}
     >
       <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'Inicio', headerShown: false }} />

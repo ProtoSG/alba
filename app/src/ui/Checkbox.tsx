@@ -13,6 +13,7 @@ export function Checkbox({ label, checked, onChange, testID }: { label: string; 
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked }}
+      aria-checked={checked}
       onPress={() => {
         haptic.select();
         onChange(!checked);

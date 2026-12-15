@@ -51,6 +51,7 @@ export default function AuthScreen() {
                   key={m}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: on }}
+                  aria-selected={on}
                   onPress={() => {
                     setMode(m);
                     setError('');

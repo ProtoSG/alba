@@ -22,6 +22,7 @@ export function Chip({ label, selected, onPress, style }: { label: string; selec
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ selected, checked: selected }}
+      aria-checked={selected}
       onPress={() => {
         haptic.select();
         onPress();

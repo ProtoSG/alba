@@ -62,10 +62,8 @@ export default function ResultScreen({ route, navigation }: NativeStackScreenPro
           <Text tone="soft" center style={{ marginTop: space.md }}>
             {SEVERITY_EXPLAIN[a.severityLevel]}
           </Text>
+          {/* The notice starts with the legend "Resultado de tamizaje, no diagnóstico". */}
           <Text variant="bodyStrong" center style={{ marginTop: space.md }}>
-            Resultado de tamizaje, no diagnóstico
-          </Text>
-          <Text variant="small" tone="soft" center style={{ marginTop: space.xs }}>
             {a.screeningNotice || NOTICE_FALLBACK}
           </Text>
         </Card>

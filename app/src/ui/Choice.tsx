@@ -13,6 +13,7 @@ export function Choice({ label, selected, onPress, testID }: { label: string; se
       accessibilityRole="radio"
       accessibilityLabel={label}
       accessibilityState={{ selected, checked: selected }}
+      aria-checked={selected}
       onPress={() => {
         haptic.select();
         onPress();
