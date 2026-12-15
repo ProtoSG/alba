@@ -9,7 +9,7 @@ Columns written to ../dataset.csv:
   * ``phq1``..``phq9`` (0-3): used ONLY to derive the label, never as predictors;
   * ``label_phq9_ge10``: 1 if the PHQ-9 sum >= 10.
 
-Generating process (seed 42, ~2000 rows):
+Generating process (seed 42, 100 000 rows by default):
   predictors are drawn with realistic correlations (stress, sleep quality and
   sleep hours are related); a latent depressive burden is driven mainly by sleep
   (hours and quality), perceived stress (PSS-4) and low social support, with
@@ -28,7 +28,7 @@ import pandas as pd
 from features import LABEL, LIVES_WITH_VALUES, PHQ_ITEMS, SEX_VALUES
 
 SEED = 42
-N_ROWS = 2000
+N_ROWS = 100_000
 TARGET_PREVALENCE = 0.30
 ITEM_NOISE_SD = 1.0
 LATENT_NOISE_SD = 1.0

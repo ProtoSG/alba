@@ -27,7 +27,7 @@ flowchart LR
 | `backend/` | Spring Boot 3 / Java 21 modular monolith (9 modules) |
 | `app/` | Expo React Native (TypeScript strict) |
 | `deploy/` | Caddy, Prometheus and Grafana configuration, deployment notes |
-| `dataset.csv` | Generated synthetic dataset (2000 rows), ready to upload to Google Colab |
+| `dataset.csv` | Generated synthetic dataset (100 000 rows, ~6 MB), ready to upload to Google Colab |
 | `docker-compose.yml` | db + ml + backend; profiles `piloto` (proxy) and `observabilidad` (prometheus, grafana) |
 
 Fixed rules (computed in the backend, never by the model):
@@ -47,7 +47,7 @@ perceived socioeconomic level, PSS-4 stress, sleep hours, sleep quality, MSPSS s
 **PHQ-9 items, score and severity are never predictors**: the ML service rejects any extra field
 (422) and `ml/tests/test_anti_leak.py` and `ml-service/tests` check it.
 
-`ml/generate_dataset.py` (seed 42, 2000 rows) draws the 12 variables, then derives the PHQ-9 items
+`ml/generate_dataset.py` (seed 42, 100 000 rows) draws the 12 variables, then derives the PHQ-9 items
 from a latent driven mainly by sleep, stress and (lack of) social support. This rule was written by
 us: the models only learn it. Scores below show the pipeline works; they say nothing about real students.
 
