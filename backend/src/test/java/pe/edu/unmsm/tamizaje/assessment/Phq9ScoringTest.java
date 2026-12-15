@@ -47,8 +47,11 @@ class Phq9ScoringTest {
     }
 
     @Test
-    void referralForSevere() {
+    void highRiskFromScore15OrItem9() {
+        // RN03: score >= 15 OR item 9 > 0.
         assertTrue(Phq9Scoring.referralRecommended(SeverityLevel.SEVERE, false));
-        assertFalse(Phq9Scoring.referralRecommended(SeverityLevel.MODERATELY_SEVERE, false));
+        assertTrue(Phq9Scoring.referralRecommended(SeverityLevel.MODERATELY_SEVERE, false));
+        assertFalse(Phq9Scoring.referralRecommended(SeverityLevel.MODERATE, false));
+        assertTrue(Phq9Scoring.referralRecommended(SeverityLevel.MINIMAL, true));
     }
 }

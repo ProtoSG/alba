@@ -16,9 +16,9 @@ spring:
 app:
   jwt:
     secret: ${JWT_SECRET:change-me-change-me-change-me-change-me-0123}
-    expiration-minutes: ${JWT_EXPIRATION_MINUTES:1440}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
   ml:
     url: ${ML_SERVICE_URL:http://localhost:8000}
-    timeout-ms: ${ML_TIMEOUT_MS:2000}
+    timeout-ms: ${ML_TIMEOUT_MS:1500}
 management:
   endpoints.web.exposure.include: health

@@ -57,16 +57,24 @@ export default function ResultScreen({ route, navigation }: NativeStackScreenPro
                   Por favor, comunícate hoy con un profesional de salud mental o con el servicio de bienestar universitario.
                 </Text>
                 <Text style={{ color: colors.careInk, marginTop: space.md }}>
-                  En Perú puedes llamar a la Línea 113, opción 5 (24 horas). Si estás en peligro inmediato, llama al 116 o acude a emergencias.
+                  En Perú puedes llamar a la Línea 113, opción 5 (24 horas). Si estás en peligro inmediato, llama al SAMU 106 o acude a emergencias.
                 </Text>
                 <View style={{ marginTop: space.lg }}>
                   <Button title="Llamar a la Línea 113" variant="care" onPress={() => Linking.openURL('tel:113').catch(() => {})} />
                 </View>
               </>
             ) : (
-              <Text style={{ color: colors.careInk, marginTop: space.sm }}>
-                Tu puntaje sugiere síntomas severos. Te recomendamos una evaluación profesional lo antes posible.
-              </Text>
+              <>
+                <Text style={{ color: colors.careInk, marginTop: space.sm }}>
+                  Tu puntaje está en el rango de riesgo alto. Te recomendamos una evaluación profesional lo antes posible.
+                </Text>
+                <Text style={{ color: colors.careInk, marginTop: space.md }}>
+                  En Perú puedes llamar a la Línea 113, opción 5 (24 horas). Si estás en peligro inmediato, llama al SAMU 106 o acude a emergencias.
+                </Text>
+                <View style={{ marginTop: space.lg }}>
+                  <Button title="Llamar a la Línea 113" variant="care" onPress={() => Linking.openURL('tel:113').catch(() => {})} />
+                </View>
+              </>
             )}
           </Card>
         </Reveal>

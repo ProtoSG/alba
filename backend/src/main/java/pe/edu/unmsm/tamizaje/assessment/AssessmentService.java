@@ -14,9 +14,10 @@ import pe.edu.unmsm.tamizaje.ml.MlClient;
 public class AssessmentService {
     static final String ALERT_SUICIDE =
             "Your answer to item 9 indicates thoughts of self-harm. Please contact a mental health professional "
-            + "or the UNMSM student wellbeing service as soon as possible. In Peru, call Linea 113 (option 5), 24 hours.";
+            + "or the UNMSM student wellbeing service as soon as possible. In Peru, call Linea 113 (option 5), 24 hours, or SAMU 106 in an emergency.";
     static final String ALERT_SEVERE =
-            "Your score suggests severe symptoms. We strongly recommend a professional evaluation.";
+            "Your score is in the high-risk range. We strongly recommend a professional evaluation. "
+            + "In Peru, call Linea 113 (option 5), 24 hours, or SAMU 106 in an emergency.";
 
     private final AssessmentRepository repo;
     private final MlClient ml;
