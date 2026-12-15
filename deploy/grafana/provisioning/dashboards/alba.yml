@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: alba
+    folder: Alba
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards
