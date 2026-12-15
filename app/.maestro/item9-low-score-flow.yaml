@@ -1,0 +1,32 @@
+# Item 9 positive with a low total score: the help resources screen must come FIRST (before Resultado).
+# Not executed here; run with: maestro test -e EMAIL=... -e PASSWORD=... .maestro/item9-low-score-flow.yaml
+# Requires an account that already accepted the consent and has a profile.
+appId: host.exp.exponent
+env:
+  EMAIL: estudiante@example.com
+  PASSWORD: clave-segura-123
+---
+- launchApp
+- tapOn: "Correo electrónico"
+- inputText: ${EMAIL}
+- tapOn: "Contraseña"
+- inputText: ${PASSWORD}
+- tapOn: "Ingresar"
+- tapOn: "Comenzar evaluación"
+# Items 1-8: "Ningún día" (0). Item 9: "Varios días" (1) -> total 1, item 9 positive.
+- repeat:
+    times: 8
+    commands:
+      - tapOn: "Ningún día"
+      - tapOn: "Siguiente"
+- tapOn: "Varios días"
+- tapOn: "Ver mi resultado"
+# Recursos de ayuda first, with both lines and the two follow-up buttons.
+- assertVisible: "Gracias por contarlo. Mereces apoyo."
+- assertVisible: "Línea 113, opción 5"
+- assertVisible: "SAMU"
+- assertVisible: "Contactar a Bienestar"
+- assertNotVisible: "Tu puntaje PHQ-9"
+- tapOn: "Ver mi resultado"
+- assertVisible: "Tu puntaje PHQ-9"
+- assertVisible: "Resultado de tamizaje, no diagnóstico"

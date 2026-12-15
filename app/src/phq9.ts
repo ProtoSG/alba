@@ -31,31 +31,20 @@ export const SEVERITY_LABEL: Record<Severity, string> = {
   SEVERE: 'Severa',
 };
 
-export const RISK_LABEL: Record<string, string> = {
+export const RISK_BAND_LABEL: Record<string, string> = {
   low: 'Bajo',
   moderate: 'Moderado',
   high: 'Alto',
 };
 
-// Top two classes closer than this are presented as "between X and Y", not as a single verdict.
-export const CLOSE_CALL_MARGIN = 0.15;
-
-const RISK_ORDER = ['low', 'moderate', 'high'];
-
-/** Returns the two closest-ranked risk classes (ordered low -> high) when the model is undecided, else null. */
-export function closeCall(probabilities: Record<string, number> | null | undefined): [string, string] | null {
-  if (!probabilities) return null;
-  const ranked = Object.entries(probabilities).sort((x, y) => y[1] - x[1]);
-  if (ranked.length < 2 || ranked[0][1] - ranked[1][1] >= CLOSE_CALL_MARGIN) return null;
-  const pair = [ranked[0][0], ranked[1][0]].sort((x, y) => RISK_ORDER.indexOf(x) - RISK_ORDER.indexOf(y));
-  return [pair[0], pair[1]];
-}
-
-// Plain-language explanation shown under the score. Screening only, never a diagnosis.
+// Neutral description of the score range. Screening only: never worded as a diagnosis.
 export const SEVERITY_EXPLAIN: Record<Severity, string> = {
-  MINIMAL: 'Casi no hay señales de malestar en las últimas dos semanas. Cuidar tu sueño y tus rutinas ayuda a mantenerte así.',
-  MILD: 'Hay algunas señales de bajo ánimo. Es frecuente en la vida universitaria; vale la pena prestarles atención y hablar con alguien de confianza.',
-  MODERATE: 'Tus respuestas muestran un malestar que podría estar afectando tu día a día. Conversar con un profesional puede ayudarte a sentirte mejor.',
-  MODERATELY_SEVERE: 'Tus respuestas indican un malestar importante. Te recomendamos buscar apoyo profesional pronto; no tienes que pasar por esto solo(a).',
-  SEVERE: 'Tus respuestas indican un malestar intenso. Hablar con un profesional de salud mental cuanto antes puede marcar una gran diferencia.',
+  MINIMAL: 'Tu puntaje está en el rango más bajo del cuestionario (0 a 4).',
+  MILD: 'Tu puntaje está en el rango 5 a 9 del cuestionario.',
+  MODERATE: 'Tu puntaje está en el rango 10 a 14 del cuestionario.',
+  MODERATELY_SEVERE: 'Tu puntaje está en el rango 15 a 19 del cuestionario.',
+  SEVERE: 'Tu puntaje está en el rango 20 a 27 del cuestionario.',
 };
+
+export const riskBandLabel = (band: string | null | undefined): string => (band ? RISK_BAND_LABEL[band] ?? band : '');
+export const severityLabel = (level: string): string => SEVERITY_LABEL[level as Severity] ?? level;

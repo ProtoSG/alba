@@ -1,0 +1,73 @@
+# Normal scenario: login -> (consent/profile on first run) -> PHQ-9 with a moderate score -> Resultado -> Seguimiento -> Contenido.
+# Not executed in CI here; run with: maestro test -e EMAIL=... -e PASSWORD=... .maestro/normal-flow.yaml
+# Assumes the Expo Go / dev build is installed and the app is open on the Acceso screen.
+appId: host.exp.exponent
+env:
+  EMAIL: estudiante@example.com
+  PASSWORD: clave-segura-123
+---
+- launchApp
+- tapOn: "Correo electrónico"
+- inputText: ${EMAIL}
+- tapOn: "Contraseña"
+- inputText: ${PASSWORD}
+- tapOn: "Ingresar"
+# First run only: consent and the two profile screens.
+- runFlow:
+    when:
+      visible: "Consentimiento informado"
+    commands:
+      - tapOn: "He leído y acepto el consentimiento informado."
+      - tapOn: "Acepto"
+- runFlow:
+    when:
+      visible: "Cuéntanos un poco de ti"
+    commands:
+      - tapOn: "Femenino"
+      - tapOn: "Edad (18 años o más)"
+      - inputText: "21"
+      - tapOn: "Ciclo actual (1 a 10)"
+      - inputText: "5"
+      - hideKeyboard
+      - scrollUntilVisible:
+          element: "Ciencias de la salud"
+      - tapOn: "Ciencias de la salud"
+      - tapOn: "Con familia"
+      - scrollUntilVisible:
+          element: "Siguiente"
+      - tapOn: "No"
+      - tapOn: "Siguiente"
+      - tapOn: "No"
+      - tapOn: "3"
+      - scrollUntilVisible:
+          element: "Nunca"
+      - tapOn: "A menudo"
+      - tapOn: "De vez en cuando"
+      - tapOn: "De vez en cuando"
+      - tapOn: "A menudo"
+      - tapOn: "Horas de sueño por noche (0 a 16)"
+      - inputText: "7"
+      - hideKeyboard
+      - tapOn: "3 · Buena"
+      - tapOn: "5"
+      - tapOn: "5"
+      - tapOn: "5"
+      - tapOn: "Guardar y continuar"
+- assertVisible: "Inicio"
+- tapOn: "Comenzar evaluación"
+# PHQ-9: answer "Varios días" to all nine questions (score 9 -> low risk, no resources screen).
+- repeat:
+    times: 8
+    commands:
+      - tapOn: "Varios días"
+      - tapOn: "Siguiente"
+- tapOn: "Varios días"
+- tapOn: "Ver mi resultado"
+- assertVisible: "Resultado de tamizaje, no diagnóstico"
+- assertVisible: "Estimación complementaria del modelo"
+- assertNotVisible: "Recursos de ayuda"
+- tapOn: "Volver al inicio"
+- tapOn: "Seguimiento"
+- assertVisible: "Exportar PDF"
+- tapOn: "Contenido"
+- assertVisible: "No reemplazan la atención de un profesional."

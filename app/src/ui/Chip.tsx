@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Pressable } from './Pressable';
 import { Text } from './Text';
 import { haptic } from './motion';
@@ -17,7 +17,7 @@ export function Tag({ label, tint, ink }: { label: string; tint: string; ink: st
 }
 
 // Selectable chip for single choice groups.
-export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+export function Chip({ label, selected, onPress, style }: { label: string; selected: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) {
   return (
     <Pressable
       accessibilityRole="radio"
@@ -26,7 +26,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
         haptic.select();
         onPress();
       }}
-      style={[s.choice, selected ? { backgroundColor: colors.primaryTint, borderColor: colors.primary } : { backgroundColor: colors.surface, borderColor: colors.line }]}
+      style={[s.choice, selected ? { backgroundColor: colors.primaryTint, borderColor: colors.primary } : { backgroundColor: colors.surface, borderColor: colors.control }, style]}
     >
       <Text variant="bodyStrong" tone={selected ? 'primary' : 'soft'}>
         {label}
@@ -37,5 +37,5 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
 
 const s = StyleSheet.create({
   chip: { alignSelf: 'flex-start', paddingHorizontal: space.md, paddingVertical: 6, borderRadius: radius.pill },
-  choice: { flex: 1, minHeight: 48, borderRadius: radius.md, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
+  choice: { flexGrow: 1, flexBasis: 0, minHeight: 48, borderRadius: radius.md, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
 });

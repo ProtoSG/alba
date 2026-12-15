@@ -1,10 +1,15 @@
 import React from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { resourcesToShow } from '../logic/help';
+import { estimatePercent } from '../logic/result';
 import type { RootStackParamList } from '../navigation';
-import { RISK_LABEL, SEVERITY_EXPLAIN, SEVERITY_LABEL, closeCall } from '../phq9';
+import { SEVERITY_EXPLAIN, riskBandLabel, severityLabel } from '../phq9';
 import { Button, Card, Reveal, Screen, Tag, Text, colors, radius, severity, space } from '../ui';
+import { HelpResourceList } from './HelpResourcesScreen';
+
+const NOTICE_FALLBACK = 'Resultado de tamizaje, no diagnóstico. No reemplaza la evaluación de un profesional de salud mental.';
 
 function ScoreRing({ score, color, track }: { score: number; color: string; track: string }) {
   const size = 132;
@@ -27,126 +32,97 @@ function ScoreRing({ score, color, track }: { score: number; color: string; trac
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       </Svg>
-      <Text variant="display">{score}</Text>
+      <Text variant="display" accessibilityLabel={`${score} de 27`}>
+        {score}
+      </Text>
       <Text variant="small" tone="faint">
-        de 27
+        / 27
       </Text>
     </View>
   );
 }
 
+// P06 Resultado. Screening only: the PHQ-9 result stands on its own; the model estimate is a separate, complementary box.
 export default function ResultScreen({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'Result'>) {
   const a = route.params.assessment;
   const sev = severity[a.severityLevel];
-  // Item 9 > 0 always raises the alert, whatever the total score.
-  const showAlert = a.suicideAlert || a.referralRecommended;
-  const undecided = closeCall(a.mlProbabilities);
+  const pct = estimatePercent(a.prediction);
 
   return (
     <Screen>
-      {showAlert && (
-        <Reveal>
-          <Card tone={{ tint: colors.careTint, line: colors.careLine }} style={{ marginBottom: space.lg }}>
-            <Text variant="title" style={{ color: colors.careInk }} accessibilityRole="header">
-              {a.suicideAlert ? 'Gracias por contarlo. Mereces apoyo.' : 'Te recomendamos hablar con un profesional'}
-            </Text>
-            {a.suicideAlert ? (
-              <>
-                <Text style={{ color: colors.careInk, marginTop: space.sm }}>
-                  Tu respuesta al ítem 9 indica pensamientos de lastimarte o de que estarías mejor muerto(a). No tienes que cargar con esto solo(a).
-                  Por favor, comunícate hoy con un profesional de salud mental o con el servicio de bienestar universitario.
-                </Text>
-                <Text style={{ color: colors.careInk, marginTop: space.md }}>
-                  En Perú puedes llamar a la Línea 113, opción 5 (24 horas). Si estás en peligro inmediato, llama al SAMU 106 o acude a emergencias.
-                </Text>
-                <View style={{ marginTop: space.lg }}>
-                  <Button title="Llamar a la Línea 113" variant="care" onPress={() => Linking.openURL('tel:113').catch(() => {})} />
-                </View>
-              </>
-            ) : (
-              <>
-                <Text style={{ color: colors.careInk, marginTop: space.sm }}>
-                  Tu puntaje está en el rango de riesgo alto. Te recomendamos una evaluación profesional lo antes posible.
-                </Text>
-                <Text style={{ color: colors.careInk, marginTop: space.md }}>
-                  En Perú puedes llamar a la Línea 113, opción 5 (24 horas). Si estás en peligro inmediato, llama al SAMU 106 o acude a emergencias.
-                </Text>
-                <View style={{ marginTop: space.lg }}>
-                  <Button title="Llamar a la Línea 113" variant="care" onPress={() => Linking.openURL('tel:113').catch(() => {})} />
-                </View>
-              </>
-            )}
-          </Card>
-        </Reveal>
-      )}
-
-      <Reveal index={1}>
+      <Reveal>
         <Card lifted style={{ marginBottom: space.lg, alignItems: 'center' }}>
           <Text variant="small" tone="faint" style={{ marginBottom: space.md }}>
             Tu puntaje PHQ-9
           </Text>
           <ScoreRing score={a.totalScore} color={sev.solid} track={sev.tint} />
           <View style={{ marginTop: space.lg, alignItems: 'center' }}>
-            <Tag label={`Nivel ${SEVERITY_LABEL[a.severityLevel].toLowerCase()}`} tint={sev.tint} ink={sev.ink} />
+            <Tag label={`Nivel ${severityLabel(a.severityLevel).toLowerCase()}`} tint={sev.tint} ink={sev.ink} />
           </View>
           <Text tone="soft" center style={{ marginTop: space.md }}>
             {SEVERITY_EXPLAIN[a.severityLevel]}
           </Text>
+          <Text variant="bodyStrong" center style={{ marginTop: space.md }}>
+            Resultado de tamizaje, no diagnóstico
+          </Text>
+          <Text variant="small" tone="soft" center style={{ marginTop: space.xs }}>
+            {a.screeningNotice || NOTICE_FALLBACK}
+          </Text>
         </Card>
       </Reveal>
 
+      {a.highRisk && (
+        <Reveal index={1}>
+          <Card tone={{ tint: colors.careTint, line: colors.careLine }} style={{ marginBottom: space.lg }}>
+            <Text variant="heading" style={{ color: colors.careInk, marginBottom: space.md }}>
+              Si necesitas hablar con alguien ahora
+            </Text>
+            <HelpResourceList resources={resourcesToShow(a.helpResources)} />
+          </Card>
+        </Reveal>
+      )}
+
       <Reveal index={2}>
-        <Card tone={{ tint: colors.infoTint }} style={{ marginBottom: space.lg }}>
-          <Text variant="heading" style={{ color: colors.info }}>
-            Otra mirada, solo como apoyo
-          </Text>
-          {a.mlAvailable && a.mlRiskLevel ? (
+        <Card tone={{ tint: colors.infoTint }} style={{ marginBottom: space.lg }} >
+          <View accessible accessibilityLabel="Estimación complementaria del modelo">
+            <Text variant="heading" style={{ color: colors.info }} accessibilityRole="header">
+              Estimación complementaria del modelo
+            </Text>
+          </View>
+          {pct !== null ? (
             <>
-              {undecided ? (
-                <Text style={{ marginTop: space.sm }}>
-                  Un modelo estadístico ve un perfil{' '}
-                  <Text variant="bodyStrong">
-                    entre riesgo {RISK_LABEL[undecided[0]].toLowerCase()} y {RISK_LABEL[undecided[1]].toLowerCase()}
-                  </Text>
-                  : las dos opciones están muy cerca y no puede decidirse con claridad. Es una orientación, no un veredicto sobre ti.
-                </Text>
-              ) : (
-                <Text style={{ marginTop: space.sm }}>
-                  Un modelo estadístico estima un riesgo <Text variant="bodyStrong">{RISK_LABEL[a.mlRiskLevel].toLowerCase()}</Text> a partir de tus datos. Es una
-                  orientación, no un veredicto sobre ti.
-                </Text>
-              )}
-              {a.mlProbabilities && (
-                <View style={{ marginTop: space.md, gap: space.sm }}>
-                  {Object.entries(a.mlProbabilities).map(([k, v]) => (
-                    <View key={k}>
-                      <View style={s.probRow}>
-                        <Text variant="small">{RISK_LABEL[k] ?? k}</Text>
-                        <Text variant="small">{(v * 100).toFixed(0)}%</Text>
-                      </View>
-                      <View style={s.probTrack}>
-                        <View style={[s.probFill, { width: `${Math.round(v * 100)}%` }]} />
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              )}
+              <Text style={{ marginTop: space.sm }}>
+                Probabilidad estimada de síntomas moderados o más (PHQ-9 ≥ 10), a partir de tu perfil:{' '}
+                <Text variant="bodyStrong">{pct} %</Text>
+              </Text>
+              <View style={s.probTrack} accessibilityRole="progressbar" accessibilityLabel={`Probabilidad estimada ${pct} por ciento`} accessibilityValue={{ min: 0, max: 100, now: pct }}>
+                <View style={[s.probFill, { width: `${pct}%` }]} />
+              </View>
+              <Text variant="small" tone="soft" style={{ marginTop: space.sm }}>
+                Es una orientación estadística, no un diagnóstico ni un veredicto sobre ti. Tu puntaje PHQ-9 es lo que cuenta.
+              </Text>
             </>
           ) : (
-            <Text style={{ marginTop: space.sm }}>
-              La estimación del modelo no está disponible en este momento. El puntaje PHQ-9 sigue siendo válido.
-            </Text>
+            <>
+              <Text variant="bodyStrong" style={{ marginTop: space.sm }}>
+                Estimación no disponible
+              </Text>
+              <Text variant="small" tone="soft" style={{ marginTop: space.xs }}>
+                Tu resultado del PHQ-9 sigue siendo válido.
+              </Text>
+            </>
           )}
         </Card>
       </Reveal>
 
       <Reveal index={3}>
-        <Text variant="small" tone="faint" center style={{ marginBottom: space.lg }}>
-          Este resultado es orientativo y no constituye un diagnóstico.
-        </Text>
         <View style={{ gap: space.sm }}>
-          <Button title="Ver recursos recomendados" onPress={() => navigation.navigate('Psychoeducation', { risk: a.mlRiskLevel ?? undefined })} />
-          <Button title="Volver al inicio" variant="ghost" onPress={() => navigation.popToTop()} />
+          <Button title="Contactar a Bienestar" variant="secondary" onPress={() => navigation.navigate('Contact', { assessmentId: a.id })} hint="Tú decides si quieres que Bienestar se comunique contigo" />
+          <Button
+            title={`Ver contenido para tu nivel (${riskBandLabel(a.riskBand).toLowerCase()})`}
+            onPress={() => navigation.navigate('Tabs', { screen: 'Library', params: { risk: a.riskBand } })}
+          />
+          <Button title="Volver al inicio" variant="ghost" onPress={() => navigation.navigate('Tabs', { screen: 'Home' })} />
         </View>
       </Reveal>
     </Screen>
@@ -154,7 +130,6 @@ export default function ResultScreen({ route, navigation }: NativeStackScreenPro
 }
 
 const s = StyleSheet.create({
-  probRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
-  probTrack: { height: 8, borderRadius: radius.pill, backgroundColor: '#fff', overflow: 'hidden' },
-  probFill: { height: 8, borderRadius: radius.pill, backgroundColor: colors.info },
+  probTrack: { height: 10, borderRadius: radius.pill, backgroundColor: '#fff', overflow: 'hidden', marginTop: space.md, borderWidth: 1, borderColor: colors.control },
+  probFill: { height: 10, borderRadius: radius.pill, backgroundColor: colors.info },
 });

@@ -24,7 +24,7 @@ export function Field({ label, ...rest }: TextInputProps & { label: string }) {
           setFocused(false);
           rest.onBlur?.(e);
         }}
-        style={[s.input, focused && { borderColor: colors.focus, borderWidth: 2, paddingHorizontal: 15 }]}
+        style={[s.input, rest.style, focused && { borderColor: colors.focus, borderWidth: 2, paddingHorizontal: 15 }]}
       />
     </View>
   );
@@ -35,7 +35,7 @@ const s = StyleSheet.create({
     minHeight: 52,
     backgroundColor: colors.surface,
     borderWidth: 1.5,
-    borderColor: colors.line,
+    borderColor: colors.control,
     borderRadius: radius.md,
     paddingHorizontal: 16,
     fontFamily: fonts.regular,

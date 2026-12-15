@@ -11,3 +11,5 @@ export { Reveal } from './Reveal';
 export { Pressable } from './Pressable';
 export { LoadingState, ErrorState, EmptyState } from './States';
 export { Sunrise } from './Sunrise';
+export { Checkbox } from './Checkbox';
+export { Choice } from './Choice';
