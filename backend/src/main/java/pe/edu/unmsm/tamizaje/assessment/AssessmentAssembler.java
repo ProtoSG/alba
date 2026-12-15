@@ -24,7 +24,7 @@ public class AssessmentAssembler {
             new HelpResource("Línea 113, opción 5", "113",
                     "Orientación en salud mental, gratuita, las 24 horas."),
             new HelpResource("SAMU", "106",
-                    "Emergencias médicas. Llame si hay peligro inmediato para su vida."));
+                    "Emergencias médicas: llama si estás en peligro inmediato."));
 
     private final AssessmentItemRepository items;
     private final PredictionRepository predictions;
