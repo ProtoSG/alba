@@ -88,8 +88,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"ml\",handler=\"/predict\"}[5m])))",
-          "legendFormat": "{{uri}}"
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(alba_ml_predict_latency_seconds_bucket{job=\"ml\"}[5m])))",
+          "legendFormat": "p95"
         }
       ]
     },
@@ -116,8 +116,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (handler, status) (rate(http_requests_total{job=\"ml\"}[5m]))",
-          "legendFormat": "{{uri}}"
+          "expr": "sum by (status) (rate(alba_ml_predict_requests_total{job=\"ml\"}[5m]))",
+          "legendFormat": "{{status}}"
         }
       ]
     }
