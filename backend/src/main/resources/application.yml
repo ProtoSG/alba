@@ -18,7 +18,13 @@ app:
     secret: ${JWT_SECRET:change-me-change-me-change-me-change-me-0123}
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
   ml:
+    enabled: ${ML_ENABLED:true}
     url: ${ML_SERVICE_URL:http://localhost:8000}
     timeout-ms: ${ML_TIMEOUT_MS:1500}
+  crypto:
+    # Base64 of 32 random bytes (AES-256). Required: the app refuses to start without it.
+    key: ${DATA_ENCRYPTION_KEY:}
+  consent:
+    current-version: ${CONSENT_VERSION:1.0}
 management:
-  endpoints.web.exposure.include: health
+  endpoints.web.exposure.include: health,prometheus
