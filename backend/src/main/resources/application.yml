@@ -3,6 +3,12 @@ server:
 spring:
   application:
     name: tamizaje-backend
+  jackson:
+    # Reject 3.9 or "2" where an integer is expected (PHQ-9 answers, profile items).
+    mapper:
+      allow-coercion-of-scalars: false
+    deserialization:
+      accept-float-as-int: false
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/tamizaje}
     username: ${DB_USER:tamizaje}

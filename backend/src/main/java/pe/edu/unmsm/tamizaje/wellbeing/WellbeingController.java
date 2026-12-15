@@ -1,5 +1,6 @@
 package pe.edu.unmsm.tamizaje.wellbeing;
 
+import pe.edu.unmsm.tamizaje.consent.RequiresConsent;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -35,6 +36,7 @@ public class WellbeingController {
         this.assessments = assessments;
     }
 
+    @RequiresConsent
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ContactResponse create(@Valid @RequestBody ContactRequest req) {

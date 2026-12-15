@@ -1,5 +1,6 @@
 package pe.edu.unmsm.tamizaje.profile;
 
+import pe.edu.unmsm.tamizaje.consent.RequiresConsent;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 import pe.edu.unmsm.tamizaje.config.CurrentUser;
@@ -15,6 +16,7 @@ public class ProfileController {
     @GetMapping
     public ProfileResponse get() { return service.get(CurrentUser.id()); }
 
+    @RequiresConsent
     @PutMapping
     public ProfileResponse put(@Valid @RequestBody ProfileRequest req) { return service.put(CurrentUser.id(), req); }
 }
