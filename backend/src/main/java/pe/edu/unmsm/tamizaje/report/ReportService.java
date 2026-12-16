@@ -1,8 +1,8 @@
 package pe.edu.unmsm.tamizaje.report;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,11 +14,17 @@ import pe.edu.unmsm.tamizaje.assessment.SeverityLevel;
 
 /**
  * Builds the RF14 summary from counts only: no emails, ids, answers or profile values leave this class.
- * Only students with a current, non-revoked consent are counted. Any count between 1 and
- * {@code minCellSize - 1} is returned as null (primary suppression). When a breakdown hides exactly one
- * cell, its smallest other positive cell is hidden too, so the hidden one cannot be recovered from the
- * total by subtraction (secondary suppression). When fewer than {@code minCellSize} students fall in the
- * period the whole breakdown is withheld.
+ *
+ * <ul>
+ *   <li>Only students with a current, non-revoked consent are counted.</li>
+ *   <li>The unit of every breakdown is the student, using each student's latest assessment (or latest
+ *       contact request) in the period, so one person can never fill a cell alone.</li>
+ *   <li>With fewer than {@code minCellSize} students the whole breakdown is withheld.</li>
+ *   <li>A breakdown with any cell between 1 and {@code minCellSize - 1} is withheld whole (all its cells
+ *       null): hiding single cells next to a visible total lets them be recovered by subtraction.</li>
+ *   <li>Risk bands are derived from severity plus item 9, so they are also withheld when comparing both
+ *       breakdowns would reveal a small number of item-9 cases.</li>
+ * </ul>
  */
 @Service
 public class ReportService {
@@ -30,20 +36,29 @@ public class ReportService {
             Integer students,
             Integer assessments,
             Map<String, Integer> severity,
-            Integer highRisk,
             Map<String, Integer> riskBand,
             Map<String, Integer> predictions,
             Map<String, Integer> wellbeingContacts) {}
 
     static final ZoneId ZONE = ZoneId.of("America/Lima");
 
-    /** Assessments in the period by students whose latest consent is current and not revoked. */
-    private static final String SCOPE = """
-            FROM evaluacion e
-            WHERE e.created_at >= :from AND e.created_at < :to
-              AND EXISTS (SELECT 1 FROM consentimiento c
-                          WHERE c.usuario_id = e.usuario_id AND c.version = :version AND c.revoked_at IS NULL)
+    private static final String CONSENTED = """
+            EXISTS (SELECT 1 FROM consentimiento c
+                    WHERE c.usuario_id = %s.usuario_id AND c.version = :version AND c.revoked_at IS NULL)
             """;
+
+    /** Assessments in the period by consented students. */
+    private static final String IN_PERIOD = "FROM evaluacion e WHERE e.created_at >= :from AND e.created_at < :to AND "
+            + CONSENTED.formatted("e");
+
+    /** The latest assessment in the period of each consented student. */
+    private static final String LATEST = "WITH latest AS (SELECT DISTINCT ON (e.usuario_id) e.* " + IN_PERIOD
+            + " ORDER BY e.usuario_id, e.created_at DESC) ";
+
+    /** The latest contact request in the period of each consented student. */
+    private static final String LATEST_CONTACT = "WITH latest AS (SELECT DISTINCT ON (w.usuario_id) w.* "
+            + "FROM contacto_bienestar w WHERE w.created_at >= :from AND w.created_at < :to AND "
+            + CONSENTED.formatted("w") + " ORDER BY w.usuario_id, w.created_at DESC) ";
 
     private final NamedParameterJdbcTemplate jdbc;
     private final int minCellSize;
@@ -66,41 +81,41 @@ public class ReportService {
                         : to.plusDays(1).atStartOfDay(ZONE).toOffsetDateTime())
                 .addValue("version", consentVersion);
 
-        int students = count("SELECT count(DISTINCT e.usuario_id) " + SCOPE, p);
+        int students = count("SELECT count(DISTINCT e.usuario_id) " + IN_PERIOD, p);
         if (students < minCellSize) {
-            return new Summary(from, to, minCellSize, true, null, null, null, null, null, null, null);
+            return new Summary(from, to, minCellSize, true, null, null, null, null, null, null);
         }
-        int assessments = count("SELECT count(*) " + SCOPE, p);
+        int assessments = count("SELECT count(*) " + IN_PERIOD, p);
 
         Map<String, Integer> severity = zeros(SeverityLevel.values());
-        groups("SELECT e.severity_level AS k, count(*) AS n " + SCOPE + " GROUP BY e.severity_level", p, severity);
+        groups(LATEST + "SELECT severity_level AS k, count(*) AS n FROM latest GROUP BY severity_level", p, severity);
 
         Map<String, Integer> riskBand = zeros(RiskBand.values());
-        groups("SELECT e.risk_band AS k, count(*) AS n " + SCOPE + " GROUP BY e.risk_band", p, riskBand);
+        groups(LATEST + "SELECT risk_band AS k, count(*) AS n FROM latest GROUP BY risk_band", p, riskBand);
 
         Map<String, Integer> predictions = new LinkedHashMap<>();
-        for (String s : new String[] {"AVAILABLE", "UNAVAILABLE", "DISABLED"}) predictions.put(s, 0);
-        groups("SELECT pr.status AS k, count(*) AS n FROM prediccion pr JOIN evaluacion e ON e.id = pr.evaluacion_id "
-                + SCOPE.replaceFirst("FROM evaluacion e", "") + " GROUP BY pr.status", p, predictions);
+        for (String s : new String[] {"AVAILABLE", "UNAVAILABLE", "DISABLED", "NONE"}) predictions.put(s, 0);
+        groups(LATEST + "SELECT coalesce(pr.status, 'NONE') AS k, count(*) AS n FROM latest l "
+                + "LEFT JOIN prediccion pr ON pr.evaluacion_id = l.id GROUP BY 1", p, predictions);
 
         Map<String, Integer> contacts = new LinkedHashMap<>();
         contacts.put("PENDIENTE", 0);
         contacts.put("ATENDIDO", 0);
-        String contactScope = """
-                FROM contacto_bienestar w
-                WHERE w.created_at >= :from AND w.created_at < :to
-                  AND EXISTS (SELECT 1 FROM consentimiento c
-                              WHERE c.usuario_id = w.usuario_id AND c.version = :version AND c.revoked_at IS NULL)
-                """;
-        groups("SELECT w.status AS k, count(*) AS n " + contactScope + " GROUP BY w.status", p, contacts);
+        groups(LATEST_CONTACT + "SELECT status AS k, count(*) AS n FROM latest GROUP BY status", p, contacts);
+        int contactStudents = contacts.values().stream().mapToInt(Integer::intValue).sum();
         Map<String, Integer> wellbeing = new LinkedHashMap<>();
-        wellbeing.put("total", cell(count("SELECT count(*) " + contactScope, p)));
-        wellbeing.putAll(suppress(contacts));
+        wellbeing.put("total", contactStudents);
+        wellbeing.putAll(contacts);
+
+        boolean bandsLeakItem9 = revealsSmallDifference(
+                severity.get("MINIMAL") + severity.get("MILD") - riskBand.get("LOW"),
+                severity.get("MODERATE") - riskBand.get("MODERATE"));
 
         return new Summary(from, to, minCellSize, false, students, assessments,
-                suppress(severity),
-                cell(count("SELECT count(*) " + SCOPE + " AND e.high_risk", p)),
-                suppress(riskBand), suppress(predictions), wellbeing);
+                withhold(severity),
+                bandsLeakItem9 ? nulls(riskBand) : withhold(riskBand),
+                withhold(predictions),
+                withhold(wellbeing));
     }
 
     private int count(String sql, MapSqlParameterSource p) {
@@ -118,20 +133,23 @@ public class ReportService {
         return m;
     }
 
-    private Map<String, Integer> suppress(Map<String, Integer> m) {
-        Map<String, Integer> out = new LinkedHashMap<>();
-        m.forEach((k, v) -> out.put(k, cell(v)));
-        if (out.values().stream().filter(v -> v == null).count() == 1) {
-            out.entrySet().stream()
-                    .filter(e -> e.getValue() != null && e.getValue() > 0)
-                    .min(Map.Entry.comparingByValue())
-                    .ifPresent(e -> e.setValue(null));
-        }
-        return out;
+    private boolean isSmall(int n) {
+        return n > 0 && n < minCellSize;
     }
 
-    /** Zero stays visible; 1..minCellSize-1 becomes null. */
-    private Integer cell(int n) {
-        return n > 0 && n < minCellSize ? null : n;
+    private boolean revealsSmallDifference(int... differences) {
+        for (int d : differences) if (isSmall(d)) return true;
+        return false;
+    }
+
+    /** The breakdown as is, or every cell null when any cell is small. */
+    private Map<String, Integer> withhold(Map<String, Integer> m) {
+        return m.values().stream().anyMatch(this::isSmall) ? nulls(m) : m;
+    }
+
+    private static Map<String, Integer> nulls(Map<String, Integer> m) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        m.keySet().forEach(k -> out.put(k, null));
+        return out;
     }
 }

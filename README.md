@@ -136,12 +136,16 @@ AES-256-GCM; the key comes from `DATA_ENCRYPTION_KEY` (base64, 32 bytes) and the
 start without it.
 
 **Aggregate reports (RF14)**: `GET /api/reports/summary` returns `{from, to, minCellSize, suppressed,
-students, assessments, severity{}, highRisk, riskBand{}, predictions{}, wellbeingContacts{total,
-PENDIENTE, ATENDIDO}}` for the period (both dates optional, inclusive, America/Lima). It holds counts
-only, never emails, ids, answers or profile values, and counts only students with a current,
-non-revoked consent. A count between 1 and `minCellSize - 1` is `null`; when a breakdown hides exactly
-one cell, its next smallest cell is hidden too; with fewer than `minCellSize` students the whole
-breakdown is withheld (`suppressed: true`). Set `WELLBEING_REPORT_TOKEN` (`openssl rand -hex 32`) to
+students, assessments, severity{}, riskBand{}, predictions{AVAILABLE, UNAVAILABLE, DISABLED, NONE},
+wellbeingContacts{total, PENDIENTE, ATENDIDO}}` for the period (both dates optional, inclusive,
+America/Lima). It holds counts only, never emails, ids, answers or profile values, and counts only
+students with a current, non-revoked consent. Every breakdown counts students (each one's latest
+assessment or contact request in the period), never rows. With fewer than `minCellSize` students the
+whole report body is withheld (`suppressed: true`); a breakdown with any cell between 1 and
+`minCellSize - 1` comes back with all its cells `null`, so no hidden cell can be recovered by
+subtraction; risk bands are also withheld when comparing them with severity would reveal a small number
+of item-9 cases. Known limit: two requests whose periods differ slightly can be subtracted, so the
+token is for Bienestar only. Set `WELLBEING_REPORT_TOKEN` (`openssl rand -hex 32`) to
 enable it and share the token only with Bienestar.
 
 ## How to run
@@ -187,7 +191,7 @@ LAN IP of the host.
 
 | Part | Runner | Tests |
 |---|---|---|
-| Backend | JUnit 5 + Testcontainers | 53 |
+| Backend | JUnit 5 + Testcontainers | 54 |
 | ML service | pytest | 37 |
 | ML training | pytest | 5 |
 | App | jest (jest-expo) | 73 |

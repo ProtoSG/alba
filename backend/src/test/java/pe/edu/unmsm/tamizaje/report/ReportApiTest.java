@@ -105,9 +105,11 @@ class ReportApiTest {
         assertTrue(small.get("students").isNull());
         assertTrue(small.get("severity").isNull());
 
-        // Five MINIMAL students and one MILD: MILD is a cell of one and is hidden.
+        // Five MINIMAL students and one MILD student who assessed five times: the unit is the student,
+        // so the MILD cell is one person even though it holds five assessments.
         assess(consentedStudent(), MINIMAL);
-        assess(consentedStudent(), MILD);
+        String mild = consentedStudent();
+        for (int i = 0; i < 5; i++) assess(mild, MILD);
         // A student who revoked consent no longer counts.
         String revoked = consentedStudent();
         assess(revoked, MILD);
@@ -117,14 +119,35 @@ class ReportApiTest {
         assertFalse(r.get("suppressed").asBoolean());
         assertEquals(5, r.get("minCellSize").asInt());
         assertEquals(6, r.get("students").asInt());
-        assertEquals(6, r.get("assessments").asInt());
-        // MILD is a cell of one; MINIMAL is hidden too, or MILD = 6 - MINIMAL would give it away.
-        assertTrue(r.get("severity").get("MILD").isNull());
-        assertTrue(r.get("severity").get("MINIMAL").isNull());
-        assertEquals(0, r.get("severity").get("SEVERE").asInt());
-        assertEquals(0, r.get("highRisk").asInt());
+        assertEquals(10, r.get("assessments").asInt());
+        // MILD is a cell of one student: the whole severity breakdown is withheld, zeros included,
+        // so the hidden cell cannot be recovered from the total by subtraction.
+        r.get("severity").forEach(v -> assertTrue(v.isNull(), "severity must be withheld: " + r.get("severity")));
         assertEquals(6, r.get("riskBand").get("LOW").asInt());
+        assertEquals(0, r.get("riskBand").get("HIGH").asInt());
+        int predicted = 0;
+        for (JsonNode v : r.get("predictions")) predicted += v.asInt();
+        assertEquals(6, predicted, "one latest assessment per student: " + r.get("predictions"));
         assertEquals(0, r.get("wellbeingContacts").get("total").asInt());
+
+        // Contacts also count students: the MILD student asking twice is one student.
+        String contact = "{\"channel\":\"EMAIL\",\"contactValue\":\"x@example.com\",\"shareLatestResult\":false}";
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/wellbeing-contacts").header("Authorization", "Bearer " + mild)
+                    .contentType(MediaType.APPLICATION_JSON).content(contact));
+        }
+        JsonNode one = okSummary().get("wellbeingContacts");
+        one.forEach(v -> assertTrue(v.isNull(), "one requesting student must be withheld: " + one));
+        for (int i = 0; i < 4; i++) {
+            String s2 = consentedStudent();
+            assess(s2, MINIMAL);
+            mvc.perform(post("/api/wellbeing-contacts").header("Authorization", "Bearer " + s2)
+                    .contentType(MediaType.APPLICATION_JSON).content(contact));
+        }
+        JsonNode five = okSummary().get("wellbeingContacts");
+        assertEquals(5, five.get("total").asInt());
+        assertEquals(5, five.get("PENDIENTE").asInt());
+        assertEquals(0, five.get("ATENDIDO").asInt());
 
         String raw = r.toString();
         assertFalse(raw.contains("@example.com"), "the report must not expose emails");
