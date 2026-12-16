@@ -1,0 +1,8 @@
+# Automatic HTTPS for {$DOMAIN}. With DOMAIN=localhost Caddy uses its internal CA.
+{$DOMAIN:localhost} {
+	# Actuator is never exposed to the internet.
+	@actuator path /actuator /actuator/*
+	respond @actuator 404
+
+	reverse_proxy backend:8080
+}

@@ -3,7 +3,8 @@
 #
 # Usage:
 #   ./run.sh          # services + app in the browser (web)
-#   ./run.sh phone    # services + Expo QR for a physical device (same Wi-Fi)
+#   ./run.sh phone    # services + Expo QR for a physical device (same Wi-Fi); binds :8080 to the LAN
+#   ./run.sh obs      # like web, plus Prometheus + Grafana (127.0.0.1:3000)
 #   ./run.sh stop     # stop the Docker services
 set -euo pipefail
 
@@ -11,7 +12,7 @@ cd "$(dirname "$0")"
 MODE="${1:-web}"
 
 if [[ "$MODE" == "stop" ]]; then
-  docker compose down
+  docker compose --profile piloto --profile observabilidad down
   exit 0
 fi
 
@@ -20,10 +21,23 @@ if [[ ! -f .env ]]; then
   echo "Created .env from .env.example"
 fi
 
-echo "Starting backend services (this builds images on the first run)..."
-docker compose up -d --build --wait
+# Backend is published on 127.0.0.1 only, except for phone mode (LAN device access).
+if [[ "$MODE" == "phone" ]]; then
+  export BACKEND_BIND=0.0.0.0
+fi
 
-echo "Services healthy: ml-service :8000, backend :8080"
+PROFILES=()
+if [[ "$MODE" == "obs" ]]; then
+  PROFILES=(--profile observabilidad)
+fi
+
+echo "Starting backend services (this builds images on the first run)..."
+docker compose "${PROFILES[@]}" up -d --build --wait
+
+echo "Services healthy: db, ml (internal), backend :8080"
+if [[ "$MODE" == "obs" ]]; then
+  echo "Grafana: http://localhost:3000 (user admin, password GRAFANA_ADMIN_PASSWORD)"
+fi
 
 cd app
 if [[ ! -d node_modules ]]; then
@@ -31,7 +45,7 @@ if [[ ! -d node_modules ]]; then
 fi
 
 case "$MODE" in
-  web)
+  web|obs)
     export EXPO_PUBLIC_API_URL="http://localhost:8080"
     exec npx expo start --web
     ;;
@@ -42,7 +56,7 @@ case "$MODE" in
     exec npx expo start --lan
     ;;
   *)
-    echo "Unknown mode: $MODE (use web | phone | stop)" >&2
+    echo "Unknown mode: $MODE (use web | phone | obs | stop)" >&2
     exit 1
     ;;
 esac

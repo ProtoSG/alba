@@ -1,25 +1,24 @@
 import React, { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth';
-import { Button, Card, Field, Pressable, Reveal, Screen, Sunrise, Text, colors, radius, space } from '../ui';
+import { Button, Field, Pressable, Reveal, Screen, Sunrise, Text, colors, radius, space } from '../ui';
 
 export default function AuthScreen() {
-  const { login, register } = useAuth();
+  const { login, register, notice, clearNotice } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const isRegister = mode === 'register';
 
   const submit = async () => {
     setError('');
+    clearNotice();
     setBusy(true);
     try {
-      if (isRegister) await register(email, password, fullName, consent);
-      else await login(email, password);
+      if (isRegister) await register(email.trim(), password);
+      else await login(email.trim(), password);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -52,6 +51,7 @@ export default function AuthScreen() {
                   key={m}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: on }}
+                  aria-selected={on}
                   onPress={() => {
                     setMode(m);
                     setError('');
@@ -69,7 +69,6 @@ export default function AuthScreen() {
         </Reveal>
 
         <Reveal index={3}>
-          {isRegister && <Field label="Nombre completo" value={fullName} onChangeText={setFullName} autoCapitalize="words" textContentType="name" />}
           <Field label="Correo electrónico" value={email} onChangeText={setEmail} keyboardType="email-address" textContentType="emailAddress" autoComplete="email" />
           <Field
             label={isRegister ? 'Contraseña (mínimo 8 caracteres)' : 'Contraseña'}
@@ -79,20 +78,16 @@ export default function AuthScreen() {
             textContentType={isRegister ? 'newPassword' : 'password'}
           />
           {isRegister && (
-            <Card style={{ marginBottom: space.lg, padding: space.lg }}>
-              <View style={s.consentRow}>
-                <Switch
-                  value={consent}
-                  onValueChange={setConsent}
-                  trackColor={{ false: colors.line, true: colors.primary }}
-                  thumbColor="#fff" {...({ activeThumbColor: "#fff" } as object)}
-                  accessibilityLabel="Acepto el consentimiento informado"
-                />
-                <Text variant="small" tone="soft" style={{ flex: 1, marginLeft: space.md }}>
-                  Acepto el consentimiento informado y el tratamiento de mis datos personales (Ley N.° 29733).
-                </Text>
-              </View>
-            </Card>
+            <Text variant="small" tone="soft" style={{ marginBottom: space.lg }}>
+              Solo te pedimos correo y contraseña. El consentimiento informado lo revisas en el siguiente paso.
+            </Text>
+          )}
+          {!!notice && !error && (
+            <View style={s.notice} accessibilityRole="alert">
+              <Text variant="small" style={{ color: colors.careInk }}>
+                {notice}
+              </Text>
+            </View>
           )}
           {!!error && (
             <View style={s.error} accessibilityRole="alert">
@@ -105,7 +100,7 @@ export default function AuthScreen() {
             title={isRegister ? 'Crear mi cuenta' : 'Ingresar'}
             onPress={submit}
             loading={busy}
-            disabled={!email || !password || (isRegister && (!consent || !fullName))}
+            disabled={!email || !password || (isRegister && password.length < 8)}
           />
         </Reveal>
       </View>
@@ -118,6 +113,6 @@ const s = StyleSheet.create({
   segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 4, marginBottom: space.xl },
   segItem: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
   segOn: { backgroundColor: colors.surface },
-  consentRow: { flexDirection: 'row', alignItems: 'center' },
+  notice: { backgroundColor: colors.careTint, padding: space.md, borderRadius: radius.sm, marginBottom: space.md },
   error: { backgroundColor: colors.errorTint, padding: space.md, borderRadius: radius.sm, marginBottom: space.md },
 });

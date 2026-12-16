@@ -1,6 +1,9 @@
+# Alba stack (Tabla 21). Profiles: piloto (HTTPS proxy), observabilidad (Prometheus + Grafana).
+# Secrets come from .env (not versioned); every value below has a dev-only default.
 services:
-  postgres:
+  db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-tamizaje}
       POSTGRES_USER: ${POSTGRES_USER:-tamizaje}
@@ -12,38 +15,125 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks: [interna]
 
-  ml-service:
+  ml:
     build: ./ml-service
-    ports:
-      - "8000:8000"
+    restart: unless-stopped
+    environment:
+      MODEL_DIR: /app/model
+    volumes:
+      - ./ml-service/model:/app/model:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 3s
       retries: 10
+    networks: [interna]
 
   backend:
     build: ./backend
+    restart: unless-stopped
     ports:
-      - "8080:8080"
+      # Local only by default; run.sh phone sets BACKEND_BIND=0.0.0.0 for LAN devices.
+      - "${BACKEND_BIND:-127.0.0.1}:8080:8080"
     environment:
-      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-tamizaje}
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-tamizaje}
       DB_USER: ${POSTGRES_USER:-tamizaje}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-tamizaje}
       JWT_SECRET: ${JWT_SECRET:-change-me-change-me-change-me-change-me-0123}
-      ML_SERVICE_URL: http://ml-service:8000
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-60}
+      # DEV ONLY key (base64, 32 bytes). Regenerate for the pilot: openssl rand -base64 32
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-yuwgCru74SJ80TcxYkGFko5rv14p6WqOFwz4pCTL1sA=}
+      ML_SERVICE_URL: http://ml:8000
+      ML_TIMEOUT_MS: ${ML_TIMEOUT_MS:-1500}
+      ML_ENABLED: ${ML_ENABLED:-true}
+      # RF14: empty (default) disables GET /api/reports/summary. Generate one: openssl rand -hex 32
+      WELLBEING_REPORT_TOKEN: ${WELLBEING_REPORT_TOKEN:-}
+      REPORT_MIN_CELL_SIZE: ${REPORT_MIN_CELL_SIZE:-5}
     depends_on:
-      postgres:
+      db:
         condition: service_healthy
-      ml-service:
-        condition: service_healthy
+      # A2: the backend must start and work even when the ML service is down.
+      ml:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8080 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
       interval: 10s
       timeout: 5s
       retries: 12
       start_period: 30s
+    networks: [interna, borde]
+
+  proxy:
+    image: caddy:2-alpine
+    profiles: [piloto]
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:2019/config/ || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    networks: [borde]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: [observabilidad]
+    restart: unless-stopped
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:9090/-/healthy || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    networks: [interna]
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    profiles: [observabilidad]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin-dev-only}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    networks: [interna, borde]
+
+networks:
+  interna:
+    internal: true
+  borde:
+    driver: bridge
 
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:
+  prometheus_data:
+  grafana_data:

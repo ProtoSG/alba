@@ -23,7 +23,8 @@ public final class Phq9Scoring {
         return answers.get(8) > 0;
     }
 
+    /** RN03: high risk = score >= 15 (MODERATELY_SEVERE or SEVERE) OR item 9 > 0. */
     public static boolean referralRecommended(SeverityLevel level, boolean suicideAlert) {
-        return suicideAlert || level == SeverityLevel.SEVERE;
+        return suicideAlert || level == SeverityLevel.MODERATELY_SEVERE || level == SeverityLevel.SEVERE;
     }
 }

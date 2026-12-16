@@ -6,7 +6,8 @@ export const colors = {
   canvas: '#F3F6F5', // page background: cool mist, not cream
   surface: '#FFFFFF',
   surfaceAlt: '#E8EFEE',
-  line: '#D5DEDC',
+  line: '#D5DEDC', // decorative hairlines only
+  control: '#6B787D', // borders of inputs/controls: >= 3:1 on white, canvas, surfaceAlt and primaryTint
   ink: '#1E2B2F', // 13.4:1 on canvas
   inkSoft: '#4B5B60', // 6.5:1
   inkFaint: '#5E6C72', // 5.0:1 on canvas, 5.4:1 on white

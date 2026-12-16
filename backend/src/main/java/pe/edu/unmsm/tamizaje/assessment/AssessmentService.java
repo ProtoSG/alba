@@ -1,87 +1,54 @@
 package pe.edu.unmsm.tamizaje.assessment;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import pe.edu.unmsm.tamizaje.assessment.AssessmentDtos.*;
-import pe.edu.unmsm.tamizaje.ml.MlClient;
+import pe.edu.unmsm.tamizaje.assessment.AssessmentDtos.AssessmentResponse;
+import pe.edu.unmsm.tamizaje.config.ApiException;
+import pe.edu.unmsm.tamizaje.prediction.MlClient.MlRequest;
+import pe.edu.unmsm.tamizaje.prediction.PredictionService;
+import pe.edu.unmsm.tamizaje.profile.ProfileService;
 
+/**
+ * Submission flow (thesis section 9). Deliberately not @Transactional: the DB transaction covers only the
+ * assessment + answers; the ML call and the prediction row come after it.
+ */
 @Service
 public class AssessmentService {
-    static final String ALERT_SUICIDE =
-            "Your answer to item 9 indicates thoughts of self-harm. Please contact a mental health professional "
-            + "or the UNMSM student wellbeing service as soon as possible. In Peru, call Linea 113 (option 5), 24 hours.";
-    static final String ALERT_SEVERE =
-            "Your score suggests severe symptoms. We strongly recommend a professional evaluation.";
+    private final AssessmentPersistence persistence;
+    private final ProfileService profiles;
+    private final PredictionService predictions;
+    private final AssessmentAssembler assembler;
 
-    private final AssessmentRepository repo;
-    private final MlClient ml;
-    private final ObjectMapper mapper;
-
-    public AssessmentService(AssessmentRepository repo, MlClient ml, ObjectMapper mapper) {
-        this.repo = repo;
-        this.ml = ml;
-        this.mapper = mapper;
+    public AssessmentService(AssessmentPersistence persistence, ProfileService profiles,
+                             PredictionService predictions, AssessmentAssembler assembler) {
+        this.persistence = persistence;
+        this.profiles = profiles;
+        this.predictions = predictions;
+        this.assembler = assembler;
     }
 
-    public AssessmentResponse create(Long userId, CreateAssessmentRequest req) {
-        List<Integer> a = req.answers();
-        int score = Phq9Scoring.totalScore(a);
+    public AssessmentResponse submit(UUID userId, List<Integer> answers) {
+        validate(answers);
+        int score = Phq9Scoring.totalScore(answers);
         SeverityLevel level = SeverityLevel.fromScore(score);
-        boolean suicide = Phq9Scoring.suicideIdeationAlert(a);
+        boolean item9 = Phq9Scoring.suicideIdeationAlert(answers);
+        boolean highRisk = Phq9Scoring.referralRecommended(level, item9);
+        Assessment saved = persistence.save(userId, answers, score, level, highRisk, item9,
+                RiskBand.of(score, highRisk));
 
-        var prediction = ml.predict(new MlClient.PredictRequest(
-                a.get(0), a.get(1), a.get(2), a.get(3), a.get(4), a.get(5), a.get(6), a.get(7), a.get(8),
-                req.age(), req.sex(), req.semester(), req.sleepHours(), req.weeklyStudyHours(),
-                req.worksPartTime(), req.livesWithFamily()));
-
-        Assessment e = new Assessment(userId);
-        e.setAnswers(String.join(",", a.stream().map(String::valueOf).toList()));
-        e.setTotalScore(score);
-        e.setSeverityLevel(level);
-        e.setSuicideAlert(suicide);
-        e.setReferralRecommended(Phq9Scoring.referralRecommended(level, suicide));
-        e.setAge(req.age());
-        e.setSex(req.sex());
-        e.setSemester(req.semester());
-        e.setSleepHours(req.sleepHours());
-        e.setWeeklyStudyHours(req.weeklyStudyHours());
-        e.setWorksPartTime(req.worksPartTime());
-        e.setLivesWithFamily(req.livesWithFamily());
-        prediction.ifPresent(p -> {
-            e.setMlRiskLevel(p.riskLevel());
-            e.setMlModel(p.model());
-            try {
-                e.setMlProbabilities(mapper.writeValueAsString(p.probabilities()));
-            } catch (JsonProcessingException ex) {
-                throw new IllegalStateException(ex);
-            }
-        });
-        return toResponse(repo.save(e));
+        MlRequest request = profiles.find(userId).map(MlRequest::from).orElse(null);
+        predictions.estimateAndStore(saved.getId(), request);
+        return assembler.assemble(List.of(saved)).get(0);
     }
 
-    public List<AssessmentResponse> history(Long userId) {
-        return repo.findByUserIdOrderByCreatedAtDesc(userId).stream().map(this::toResponse).toList();
-    }
-
-    private AssessmentResponse toResponse(Assessment e) {
-        List<Integer> answers = Arrays.stream(e.getAnswers().split(",")).map(Integer::valueOf).toList();
-        Map<String, Double> probs = null;
-        if (e.getMlProbabilities() != null) {
-            try {
-                probs = mapper.readValue(e.getMlProbabilities(), new TypeReference<>() {});
-            } catch (JsonProcessingException ex) {
-                probs = null;
-            }
+    static void validate(List<Integer> answers) {
+        boolean ok = answers != null && answers.size() == 9
+                && answers.stream().allMatch(a -> a != null && a >= 0 && a <= 3);
+        if (!ok) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "RESPUESTAS_INCOMPLETAS",
+                    "Debe responder las 9 preguntas con valores de 0 a 3.");
         }
-        String msg = e.isSuicideAlert() ? ALERT_SUICIDE
-                : e.isReferralRecommended() ? ALERT_SEVERE : null;
-        return new AssessmentResponse(e.getId(), e.getCreatedAt(), answers, e.getTotalScore(),
-                e.getSeverityLevel(), e.isSuicideAlert(), e.isReferralRecommended(),
-                e.getMlRiskLevel() != null, e.getMlRiskLevel(), probs, e.getMlModel(), msg);
     }
 }
