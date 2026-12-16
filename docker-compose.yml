@@ -48,6 +48,9 @@ services:
       ML_SERVICE_URL: http://ml:8000
       ML_TIMEOUT_MS: ${ML_TIMEOUT_MS:-1500}
       ML_ENABLED: ${ML_ENABLED:-true}
+      # RF14: empty (default) disables GET /api/reports/summary. Generate one: openssl rand -hex 32
+      WELLBEING_REPORT_TOKEN: ${WELLBEING_REPORT_TOKEN:-}
+      REPORT_MIN_CELL_SIZE: ${REPORT_MIN_CELL_SIZE:-5}
     depends_on:
       db:
         condition: service_healthy

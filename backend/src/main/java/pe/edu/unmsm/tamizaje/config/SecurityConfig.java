@@ -52,6 +52,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/prometheus").permitAll()
+                // RF14: guarded by the shared report token in ReportController, not by a student session.
+                .requestMatchers(HttpMethod.GET, "/api/reports/summary").permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(e -> e.authenticationEntryPoint(SESSION_EXPIRED))
             .addFilterBefore(new JwtFilter(jwt), UsernamePasswordAuthenticationFilter.class);

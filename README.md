@@ -120,6 +120,7 @@ needs `Authorization: Bearer <jwt>`; a missing, invalid or expired token returns
 | `GET /api/content/{id}` | psychoeducation piece |
 | `POST /api/wellbeing-contacts` | student-initiated contact request with Bienestar -> 201 `PENDIENTE` |
 | `GET /api/reminders` / `PUT /api/reminders` | `{enabled, intervalDays(1-90), nextDueAt}` |
+| `GET /api/reports/summary?from=YYYY-MM-DD&to=YYYY-MM-DD` | RF14, for Bienestar: header `X-Report-Token` (not a student JWT); aggregate counts only, see below; 403 `ACCESO_DENEGADO`; 404 `REPORTES_DESHABILITADOS` when no token is configured |
 
 Assessment: `{id, createdAt, answers, totalScore, severityLevel, highRisk, item9Positive, riskBand,
 screeningNotice, helpResources[], prediction{status: AVAILABLE|UNAVAILABLE|DISABLED, probability,
@@ -133,6 +134,15 @@ model_version, algorithm}`; `GET /health`; `GET /model-info` (metadata); `GET /m
 Sensitive columns (answers, the 12 profile variables, contact data) are encrypted at rest with
 AES-256-GCM; the key comes from `DATA_ENCRYPTION_KEY` (base64, 32 bytes) and the backend refuses to
 start without it.
+
+**Aggregate reports (RF14)**: `GET /api/reports/summary` returns `{from, to, minCellSize, suppressed,
+students, assessments, severity{}, highRisk, riskBand{}, predictions{}, wellbeingContacts{total,
+PENDIENTE, ATENDIDO}}` for the period (both dates optional, inclusive, America/Lima). It holds counts
+only, never emails, ids, answers or profile values, and counts only students with a current,
+non-revoked consent. A count between 1 and `minCellSize - 1` is `null`; when a breakdown hides exactly
+one cell, its next smallest cell is hidden too; with fewer than `minCellSize` students the whole
+breakdown is withheld (`suppressed: true`). Set `WELLBEING_REPORT_TOKEN` (`openssl rand -hex 32`) to
+enable it and share the token only with Bienestar.
 
 ## How to run
 
@@ -153,7 +163,7 @@ otherwise. Secrets come from `.env` (not versioned); the compose file has dev-on
 
 Environment variables: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `JWT_SECRET`,
 `JWT_EXPIRATION_MINUTES` (60), `DATA_ENCRYPTION_KEY`, `ML_TIMEOUT_MS` (1500), `ML_ENABLED` (true),
-`CONSENT_VERSION` (1.0), `BACKEND_BIND` (127.0.0.1), `DOMAIN`, `GRAFANA_ADMIN_PASSWORD`.
+`CONSENT_VERSION` (1.0), `WELLBEING_REPORT_TOKEN` (empty: reports off), `REPORT_MIN_CELL_SIZE` (5), `BACKEND_BIND` (127.0.0.1), `DOMAIN`, `GRAFANA_ADMIN_PASSWORD`.
 
 ### Parts individually
 
@@ -177,7 +187,7 @@ LAN IP of the host.
 
 | Part | Runner | Tests |
 |---|---|---|
-| Backend | JUnit 5 + Testcontainers | 49 |
+| Backend | JUnit 5 + Testcontainers | 53 |
 | ML service | pytest | 37 |
 | ML training | pytest | 5 |
 | App | jest (jest-expo) | 73 |

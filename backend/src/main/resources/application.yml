@@ -32,6 +32,10 @@ app:
     key: ${DATA_ENCRYPTION_KEY:}
   consent:
     current-version: ${CONSENT_VERSION:1.0}
+  reports:
+    # RF14 shared token for Bienestar (header X-Report-Token). Empty disables the reports endpoint.
+    token: ${WELLBEING_REPORT_TOKEN:}
+    min-cell-size: ${REPORT_MIN_CELL_SIZE:5}
 management:
   endpoints.web.exposure.include: health,prometheus
   metrics.distribution.percentiles-histogram.http.server.requests: true
