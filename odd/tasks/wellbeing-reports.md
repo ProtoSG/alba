@@ -10,9 +10,10 @@ Branch: feat/align-thesis. Delivery: ask-on-risk. Runners: mvn test (backend, Te
 
 ## Tasks
 - T1 S1 inline — retrain + deploy model, update metadata/docs. Status: running.
-- T2 S2 inline — reports endpoint + tests + README. Risk: item 2. d6dff99; verifier blockers B1 (subtraction), B2 (rows vs students) fixed in next commit. Status: recheck.
+- T2 S2 inline — reports endpoint + tests + README. Risk: item 2. d6dff99 + def63f6; verifier recheck B1 PASS, B2 PASS; RDD assess medium, under_budget (not due). Status: done.
 - T3 S3 inline — hand env block to user. Status: pending.
 
 ## Log
 - L1 (2026-12-16): "los 3 primeros hazlos" (1 retrain, 2 RF14 reports, 3 .env.example vars).
 - L2: independent verifier on d6dff99: B1 secondary suppression recoverable from visible totals (and item-9 via bands vs severity); B2 cells counted rows, not students. Fix: student unit (latest per student), whole-breakdown withholding, bands withheld on small item-9 difference; highRisk field dropped (equals riskBand.HIGH). Backend 54/54.
+- L3: verifier recheck on def63f6: B1 PASS, B2 PASS, no new counter-examples.
