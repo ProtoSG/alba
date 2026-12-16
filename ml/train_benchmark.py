@@ -43,7 +43,7 @@ from features import CATEGORICAL, FEATURES, LABEL, NUMERIC, build_feature_matrix
 
 HERE = Path(__file__).resolve().parent
 SEED = 42
-MODEL_VERSION = "1.0.0-synthetic"
+MODEL_VERSION = "1.1.0-synthetic"  # bump on every retrain: the backend records each version once (RF13)
 MIN_SENSITIVITY_THRESHOLD = 0.75   # threshold rule
 MIN_SENSITIVITY, MIN_AUC = 0.70, 0.70   # RNF06 eligibility
 SIMPLICITY_MARGIN = 0.02

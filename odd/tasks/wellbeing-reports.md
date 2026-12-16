@@ -9,9 +9,9 @@ Branch: feat/align-thesis. Delivery: ask-on-risk. Runners: mvn test (backend, Te
 - S3: item 3: document the new env vars. `.env*` files are permission-denied for the agent, so the block is handed to the user.
 
 ## Tasks
-- T1 S1 inline — retrain + deploy model, update metadata/docs. Status: running.
+- T1 S1 inline — retrain on 100k (75 min), LR selected AUC 0.840 sens 0.749, version bumped to 1.1.0-synthetic, ml restarted, E2E 46/46, ml-service 37, ml 5. Status: done.
 - T2 S2 inline — reports endpoint + tests + README. Risk: item 2. d6dff99 + def63f6; verifier recheck B1 PASS, B2 PASS; RDD assess medium, under_budget (not due). Status: done.
-- T3 S3 inline — hand env block to user. Status: pending.
+- T3 S3 inline — env block handed to user (agent cannot edit .env*). Status: done (user applies).
 
 ## Log
 - L1 (2026-12-16): "los 3 primeros hazlos" (1 retrain, 2 RF14 reports, 3 .env.example vars).

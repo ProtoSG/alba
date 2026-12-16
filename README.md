@@ -55,18 +55,20 @@ us: the models only learn it. Scores below show the pipeline works; they say not
 
 | Model | Sensitivity | AUC-ROC | Specificity | Precision | F1 | Brier |
 |---|---|---|---|---|---|---|
-| Logistic Regression | 0.746 ± 0.035 | 0.815 ± 0.023 | 0.727 ± 0.032 | 0.540 ± 0.027 | 0.626 ± 0.021 | 0.166 ± 0.015 |
-| Random Forest | 0.751 ± 0.018 | 0.807 ± 0.024 | 0.709 ± 0.035 | 0.526 ± 0.032 | 0.619 ± 0.025 | 0.171 ± 0.012 |
-| XGBoost | 0.757 ± 0.024 | 0.810 ± 0.024 | 0.706 ± 0.031 | 0.525 ± 0.028 | 0.620 ± 0.023 | 0.169 ± 0.016 |
-| Baseline: always positive | 1.000 | 0.500 | 0.000 | 0.299 | 0.461 | 0.700 |
-| Baseline: prevalence-random | 0.289 | 0.500 | 0.688 | 0.283 | 0.285 | 0.210 |
+| Logistic Regression | 0.749 ± 0.006 | 0.840 ± 0.004 | 0.763 ± 0.005 | 0.575 ± 0.005 | 0.651 ± 0.004 | 0.156 ± 0.011 |
+| Random Forest | 0.751 ± 0.006 | 0.835 ± 0.004 | 0.755 ± 0.005 | 0.568 ± 0.005 | 0.647 ± 0.004 | 0.150 ± 0.008 |
+| XGBoost | 0.750 ± 0.006 | 0.840 ± 0.004 | 0.761 ± 0.005 | 0.574 ± 0.005 | 0.650 ± 0.004 | 0.151 ± 0.010 |
+| Baseline: always positive | 1.000 | 0.500 | 0.000 | 0.300 | 0.462 | 0.700 |
+| Baseline: prevalence-random | 0.302 | 0.500 | 0.701 | 0.302 | 0.302 | 0.210 |
 
 Selection (rules fixed in the thesis): eligible if mean sensitivity >= 0.70 and AUC >= 0.70 (RNF06);
-highest AUC; a simpler model within 0.02 AUC wins (LR, then RF, then XGB); ties by Brier. The three
-models are within 0.02 AUC (Nadeau-Bengio corrected t-test, p = 0.21-0.38), so **Logistic Regression**
-is selected (`eligible: true`, threshold 0.494 chosen in the inner loop as the maximum-specificity
-threshold with sensitivity >= 0.75). Top predictors by permutation importance: PSS-4, social support,
-sleep hours. Bootstrap CI95, confusion matrices and the test details: `ml/results/metrics.json`;
+highest AUC; a simpler model within 0.02 AUC wins (LR, then RF, then XGB); ties by Brier. With
+100 000 rows the differences are statistically significant (Nadeau-Bengio corrected t-test, p < 0.001)
+but tiny (at most 0.005 AUC, inside the 0.02 margin), so **Logistic Regression** is selected
+(`eligible: true`, model `1.1.0-synthetic`, threshold 0.310 chosen in the inner loop as the
+maximum-specificity threshold with sensitivity >= 0.75; trained in about 75 min on 12 cores). Top
+predictors by permutation importance: PSS-4, social support, sleep hours, sleep quality. Bump
+`MODEL_VERSION` in `ml/train_benchmark.py` on every retrain: the backend records each version once (RF13). Bootstrap CI95, confusion matrices and the test details: `ml/results/metrics.json`;
 plots: `ml/results/comparison.png`, `ml/results/roc.png`.
 
 If no model is eligible, the export keeps `eligible: false` and the backend marks every estimate as
